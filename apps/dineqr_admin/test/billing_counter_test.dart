@@ -69,7 +69,7 @@ void main() {
     expect(find.text('RECEIPT'), findsWidgets);
     expect(find.text('DEMO RECEIPT'), findsNothing);
 
-    await tester.tap(find.widgetWithText(SnackBarAction, 'RECEIPT'));
+    await tester.tap(find.widgetWithText(TextButton, 'RECEIPT'));
     await settle(tester, 900);
     expect(find.byType(ReceiptPreviewScreen), findsOneWidget);
 

@@ -21,17 +21,25 @@ public static class ApiEndpoints
     private static void MapAuth(RouteGroupBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("Auth");
-        auth.MapPost("/login", (LoginRequest request, AuthService service, CancellationToken ct) =>
-                service.LoginAsync(request, ct))
+        // Browsers that send `X-DineQR-Auth: cookie` get the refresh token as
+        // an HttpOnly cookie instead of in the JSON (AuthCookies).
+        auth.MapPost("/login", async (LoginRequest request, AuthService service, HttpContext http,
+                CancellationToken ct) => AuthCookies.Issue(http, await service.LoginAsync(request, ct)))
             .AllowAnonymous().RequireRateLimiting(RateLimits.Login);
-        auth.MapPost("/refresh", (RefreshRequest request, AuthService service, CancellationToken ct) =>
-                service.RefreshAsync(request, ct))
-            .AllowAnonymous().RequireRateLimiting(RateLimits.Login);
-        auth.MapPost("/logout", async (RefreshRequest? request, AuthService service, CurrentCaller caller,
+        auth.MapPost("/refresh", async (RefreshRequest? request, AuthService service, HttpContext http,
                 CancellationToken ct) =>
             {
+                var token = AuthCookies.TokenFrom(http.Request, request?.RefreshToken);
+                return AuthCookies.Issue(http, await service.RefreshAsync(new RefreshRequest(token), ct));
+            })
+            .AllowAnonymous().RequireRateLimiting(RateLimits.Login);
+        auth.MapPost("/logout", async (RefreshRequest? request, AuthService service, CurrentCaller caller,
+                HttpContext http, CancellationToken ct) =>
+            {
                 var actor = await caller.StaffAsync(ct);
-                await service.LogoutAsync(request?.RefreshToken, caller.StaffSessionId, actor, ct);
+                await service.LogoutAsync(AuthCookies.TokenFrom(http.Request, request?.RefreshToken),
+                    caller.StaffSessionId, actor, ct);
+                AuthCookies.Clear(http);
                 return Results.NoContent();
             })
             .AllowAnonymous();
@@ -205,10 +213,12 @@ public static class ApiEndpoints
         admin.MapPut("/geofence", (GeofenceSettingsDto dto, GeofenceService service, CancellationToken ct) =>
             service.SaveAsync(dto, ct));
 
-        admin.MapGet("/tables", async (SettingsService service, CancellationToken ct) =>
-            (await service.TablesAsync(ct)).Select(t => t.ToDto()));
-        admin.MapPut("/tables", async (List<TableDto> tables, SettingsService service, CancellationToken ct) =>
-            (await service.SaveTablesAsync(tables, ct)).Select(t => t.ToDto()));
+        // With each table's printed-code key, so staff can print its card.
+        admin.MapGet("/tables", async (SettingsService service, TableCodes codes, CancellationToken ct) =>
+            (await service.TablesAsync(ct)).Select(t => t.ToDto() with { QrKey = codes.KeyFor(t.Number) }));
+        admin.MapPut("/tables", async (List<TableDto> tables, SettingsService service, TableCodes codes,
+                CancellationToken ct) =>
+            (await service.SaveTablesAsync(tables, ct)).Select(t => t.ToDto() with { QrKey = codes.KeyFor(t.Number) }));
         admin.MapGet("/servers", async (StaffService service, CancellationToken ct) =>
             (await service.ServersAsync(ct)).Select(u => u.ToDto()));
 

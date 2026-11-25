@@ -115,7 +115,7 @@ public class TakeawayOrderTests(ApiFactory api)
         Assert.Equal("takeaway", session.OrderType);
         Assert.NotEmpty(session.GuestToken);
 
-        var table = await (await ScanAsync(api.Anonymous(), "DINEQR:TABLE:05")).ReadAsync<GuestSessionResponse>();
+        var table = await (await ScanAsync(api.Anonymous(), api.Code(5))).ReadAsync<GuestSessionResponse>();
         Assert.Equal("dineIn", table.OrderType);
     }
 

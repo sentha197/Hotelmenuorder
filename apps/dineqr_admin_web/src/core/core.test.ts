@@ -168,6 +168,30 @@ describe('orders, tables and QR codes', () => {
     expect(webBaseFor('', 'https://hotelmenuorder.onrender.com', true, 'https://hotelmenuorder.onrender.com')).toBe('https://hotelmenuorder.onrender.com');
     expect(webBaseFor('', 'http://localhost:5264', false, 'https://hotelmenuorder.onrender.com')).toBeNull();
   });
+  it('prints each table card with its key, so a phone camera opens the table (TC-042, TC-142)', () => {
+    expect(payloadFor(5, '0123456789abcdef')).toBe('DINEQR:TABLE:05:0123456789abcdef');
+    expect(codeFor(5, 'https://site.example', '0123456789abcdef')).toBe('https://site.example/t/05?k=0123456789abcdef');
+    expect(codeFor(0, 'https://site.example', 'ignored')).toBe('https://site.example/takeaway');
+    // Served by the API's own host (Docker image: empty VITE_API_URL): that host is the web base.
+    expect(webBaseFor('', '', true, 'https://hotelmenuorder.onrender.com', 'https://dineqr.example.com')).toBe('https://dineqr.example.com');
+    expect(webBaseFor('', '', false, 'https://hotelmenuorder.onrender.com', 'http://localhost:5173')).toBeNull();
+  });
+});
+
+describe('wording', () => {
+  it('uses the singular for one and the plural otherwise (TC-015, TC-027)', () => {
+    expect(AppFormat.count(1, 'order')).toBe('1 order');
+    expect(AppFormat.count(0, 'order')).toBe('0 orders');
+    expect(AppFormat.count(1, 'dish', 'dishes')).toBe('1 dish');
+    expect(AppFormat.count(3, 'dish', 'dishes')).toBe('3 dishes');
+    expect(AppFormat.count(1, 'category', 'categories')).toBe('1 category');
+  });
+  it('writes long waits in hours and days (TC-080)', () => {
+    expect(AppFormat.minutes(5)).toBe('5 min');
+    expect(AppFormat.minutes(65)).toBe('1 h 05 min');
+    expect(AppFormat.minutes(24 * 60)).toBe('1 d');
+    expect(AppFormat.minutes(3 * 24 * 60 + 4 * 60 + 12)).toBe('3 d 4 h');
+  });
 });
 
 describe('roles and workspaces', () => {

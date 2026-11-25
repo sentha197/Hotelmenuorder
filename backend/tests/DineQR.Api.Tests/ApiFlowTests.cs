@@ -42,7 +42,7 @@ public class ApiFlowTests(ApiFactory api)
 
         using var scan = new HttpRequestMessage(HttpMethod.Post, "/api/v1/guest/sessions")
         {
-            Content = JsonContent.Create(new { qrPayload = "DINEQR:TABLE:03" }),
+            Content = JsonContent.Create(new { qrPayload = api.Code(3) }),
         };
         scan.Headers.Add("Accept-Encoding", "br, gzip");
         var session = await api.Anonymous().SendAsync(scan);
@@ -256,7 +256,7 @@ public class ApiFlowTests(ApiFactory api)
             lines = new[] { Line("samosa", 1) }, idempotencyKey = HttpTestExtensions.Key(),
         });
         Assert.Equal("tableUnavailable", await closed.ErrorCodeAsync());
-        var rescan = await api.Anonymous().PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = "DINEQR:TABLE:09" });
+        var rescan = await api.Anonymous().PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = api.Code(9) });
         Assert.Equal(HttpStatusCode.Conflict, rescan.StatusCode);
         (await owner.PutAsJsonAsync("/api/v1/admin/tables", tables)).EnsureSuccessStatusCode();
     }

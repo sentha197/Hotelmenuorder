@@ -46,7 +46,7 @@ export const apiConfig = resolved.config;
 export const apiConfigIssue = resolved.issue;
 
 /** Where printed table QR codes point (see `.env.example`). */
-export const webBase = webBaseFor((import.meta.env.VITE_DINEQR_WEB_URL as string | undefined) ?? '', rawApi ?? '', import.meta.env.PROD, PRODUCTION_API);
+export const webBase = webBaseFor((import.meta.env.VITE_DINEQR_WEB_URL as string | undefined) ?? '', rawApi ?? '', import.meta.env.PROD, PRODUCTION_API, typeof window === 'undefined' ? '' : window.location.origin);
 
 /** Optional Google Maps JavaScript API key (Settings › GPS ordering area). */
 export const googleMapsKey = ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '').trim();

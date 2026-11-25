@@ -227,7 +227,7 @@ function TableTile({ table, state, onClick, index }: { table: RestaurantTable; s
     >
       <span className="text-[22px] font-bold leading-none tabular text-ink">{AppFormat.table(table.number)}</span>
       <span className="mt-1.5 text-[12px] font-bold">{info.label}</span>
-      <span className="text-[10.5px] text-faint">{table.seats} seats</span>
+      <span className="text-[10.5px] text-faint">{AppFormat.count(table.seats, 'seat')}</span>
     </motion.button>
   );
 }

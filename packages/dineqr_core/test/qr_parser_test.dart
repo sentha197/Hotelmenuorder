@@ -18,6 +18,49 @@ bool isTakeaway(String? raw, {bool takeawayEnabled = true}) =>
         is ValidTakeawayQr;
 
 void main() {
+  group('TableQrParser card keys (TC-142)', () {
+    const key = '0123456789abcdef';
+    final site = TableQrParser.webBaseFrom('https://order.example.com/')!;
+
+    test('reads the key from a payload and from a link', () {
+      final payload =
+          TableQrParser.parse('DINEQR:TABLE:05:$key') as ValidTableQr;
+      expect(payload.tableNumber, 5);
+      expect(payload.cardKey, key);
+      final link =
+          TableQrParser.parse(
+                'https://order.example.com/t/05?k=$key',
+                webBases: [site],
+              )
+              as ValidTableQr;
+      expect(link.tableNumber, 5);
+      expect(link.cardKey, key);
+      expect(
+        (TableQrParser.parse('DINEQR:TABLE:05') as ValidTableQr).cardKey,
+        isNull,
+      );
+    });
+
+    test('prints and sends the key with the table', () {
+      expect(TableQrParser.payloadFor(5, cardKey: key), 'DINEQR:TABLE:05:$key');
+      expect(TableQrParser.payloadFor(0, cardKey: key), 'DINEQR:TAKEAWAY');
+      expect(
+        TableQrParser.linkFor(5, site, cardKey: key),
+        'https://order.example.com/t/05?k=$key',
+      );
+    });
+
+    test('refuses a key that is not hex', () {
+      expect(errorOf('DINEQR:TABLE:05:not-hex'), TableQrError.unrecognized);
+      final link =
+          TableQrParser.parse(
+                'https://order.example.com/t/05?k=%3Cscript%3E',
+                webBases: [site],
+              )
+              as ValidTableQr;
+      expect(link.cardKey, isNull);
+    });
+  });
   group('TableQrParser web links', () {
     final site = TableQrParser.webBaseFrom('https://order.example.com/')!;
     TableQrResult parse(String raw, {bool takeaway = false}) =>

@@ -57,8 +57,8 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
     return AdminPage(
       title: 'Menu',
       subtitle:
-          '${catalog.allItems.where((i) => !i.isArchived).length} dishes · '
-          '${catalog.allCategories.length} categories',
+          '${AppFormat.count(catalog.allItems.where((i) => !i.isArchived).length, 'dish', 'dishes')} · '
+          '${AppFormat.count(catalog.allCategories.length, 'category', 'categories')}',
       actions: [
         if (_tab == _Tab.dishes && canEdit)
           PrimaryButton(
@@ -222,7 +222,7 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                     : null,
                 title: Text(category.label, style: AppTypography.cardTitle),
                 subtitle: Text(
-                  '${catalog.dishCountIn(category.id)} dishes'
+                  '${AppFormat.count(catalog.dishCountIn(category.id), 'dish', 'dishes')}'
                   '${category.isActive ? '' : ' · hidden from guests'}',
                   style: AppTypography.caption,
                 ),

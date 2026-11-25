@@ -103,6 +103,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return AdminPage(
       title: 'Hello, ${admin.actor?.name.split(' ').first ?? ''}',
+      shinyTitle: true,
       subtitle:
           '${settings.name} · ${AppFormat.date(now)} · ${settings.utcOffsetLabel}',
       children: [
@@ -240,7 +241,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             detail:
                                 '${AppFormat.weekday(d.dayStart)} '
                                 '${AppFormat.shortDate(d.dayStart)} · '
-                                '${d.orders} orders',
+                                '${AppFormat.count(d.orders, 'order')}',
                             billed: d.billed,
                             collected: d.collected,
                           ),
@@ -409,7 +410,6 @@ class _Alerts extends StatelessWidget {
     );
   }
 }
-
 
 /// The latest recorded staff actions (sign-ins, status changes, payments,
 /// edits) from the activity log.

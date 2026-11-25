@@ -173,7 +173,9 @@ public sealed record NetworkAccessViewDto(
 /// cover the session (a failed check is a 403 instead).
 public sealed record GuestNetworkAccessDto(bool Required, bool Allowed);
 
-public sealed record TableDto(int Number, int Seats, string Area, bool Active, string? Server);
+/// [QrKey] (staff only, read-only) is the key printed on the table's card:
+/// its QR code is `DINEQR:TABLE:05:<key>` or `<site>/t/05?k=<key>` (TableCodes).
+public sealed record TableDto(int Number, int Seats, string Area, bool Active, string? Server, string? QrKey = null);
 
 /// What a guest may know about a table: the welcome screen shows its seats.
 public sealed record PublicTableDto(int Number, bool Active, int Seats);
@@ -184,7 +186,9 @@ public sealed record AssignTableRequest(string? StaffId);
 
 public sealed record LoginRequest(string Email, string Password);
 
-public sealed record RefreshRequest(string RefreshToken);
+/// [RefreshToken] may be left out by a browser that keeps it in the HttpOnly
+/// refresh cookie instead (AuthCookies).
+public sealed record RefreshRequest(string? RefreshToken);
 
 public sealed record StaffDto(
     string Id,
@@ -201,7 +205,7 @@ public sealed record StaffDto(
 public sealed record AuthResponse(
     string AccessToken,
     DateTime AccessTokenExpiresAt,
-    string RefreshToken,
+    string? RefreshToken,
     DateTime SessionExpiresAt,
     StaffDto Staff);
 

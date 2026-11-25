@@ -77,8 +77,9 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * JSON over HTTP for the DineQR API (`<base>/api/v1`). Only GET requests are
  * retried (once, after 600 ms, on a network failure or a 5xx); anything that
  * changes data is sent once and carries an idempotency key where the API
- * supports it. A 401 renews the session and retries once. Bearer tokens
- * only: no cookies are ever sent.
+ * supports it. A 401 renews the session and retries once. Data calls use
+ * bearer tokens only; only sign-in, refresh and sign-out (AuthService) send
+ * the HttpOnly refresh cookie.
  */
 export function createApiClient(config: ApiConfig, hooks: ClientHooks = {}): AxiosInstance {
   const http = axios.create({

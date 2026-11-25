@@ -61,8 +61,8 @@ export class SessionStore extends Store {
   }
 
   /** Throws [ApiException] when the server refuses the table. */
-  async startSession(table: number): Promise<void> {
-    await this.guest.start(payloadFor(table));
+  async startSession(table: number, cardKey?: string | null): Promise<void> {
+    await this.guest.start(payloadFor(table, cardKey));
     this.tableNumber = table;
     this.since = this.clock();
     this.startedHere = true;

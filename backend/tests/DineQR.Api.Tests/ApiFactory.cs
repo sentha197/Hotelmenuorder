@@ -193,13 +193,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return await StaffAsync(email, password);
     }
 
+    /// What [table]'s printed card holds: `DINEQR:TABLE:05:<key>`.
+    public string Code(int table) =>
+        $"DINEQR:TABLE:{table:00}:{Services.GetRequiredService<TableCodes>().KeyFor(table)}";
+
     /// A guest at [table]. Unless [acceptLegal] is false, the guest accepts
     /// the published Terms & Conditions and Privacy Policy the way the apps
     /// do (so it can order).
     public async Task<HttpClient> GuestAsync(int table = 5, bool acceptLegal = true)
     {
         var response = await Anonymous().PostAsJsonAsync("/api/v1/guest/sessions",
-            new { qrPayload = $"DINEQR:TABLE:{table:00}" });
+            new { qrPayload = Code(table) });
         response.EnsureSuccessStatusCode();
         var session = await response.Content.ReadFromJsonAsync<GuestSessionResponse>(Json.Options);
         var guest = WithToken(session!.GuestToken);

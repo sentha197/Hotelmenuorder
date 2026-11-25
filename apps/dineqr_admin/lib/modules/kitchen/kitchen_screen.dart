@@ -500,7 +500,7 @@ class _Header extends StatelessWidget {
           Semantics(
             label: overBy < 1
                 ? 'Due now'
-                : 'Past the preparation estimate by $overBy minutes',
+                : 'Overdue by ${AppFormat.minutes(overBy)}',
             excludeSemantics: true,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -509,7 +509,7 @@ class _Header extends StatelessWidget {
                 borderRadius: AppRadii.pill,
               ),
               child: Text(
-                overBy < 1 ? 'Due now' : '+$overBy min',
+                overBy < 1 ? 'Due now' : 'Late ${AppFormat.minutes(overBy)}',
                 style: AppTypography.label.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,

@@ -104,7 +104,9 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       takeawayEnabled: settings.settings.takeawayOrdersEnabled,
     );
     switch (result) {
-      case ValidTableQr(:final tableNumber):
+      case ValidTableQr(:final tableNumber, :final cardKey):
+        // The card's key goes with the table to the server session.
+        context.read<SessionController>().noteScannedCode(tableNumber, cardKey);
         await _accept(tableNumber);
       // A takeaway code carries no table; the session uses the takeaway
       // sentinel and the welcome screen says to collect at the counter.

@@ -13,6 +13,7 @@ export 'src/documents/report_pdf.dart';
 export 'src/motion/brand_effects.dart';
 export 'src/motion/loaders.dart';
 export 'src/motion/motion.dart';
+export 'src/motion/shiny_text.dart';
 export 'src/theme/app_colors.dart';
 export 'src/theme/app_theme.dart';
 export 'src/theme/app_typography.dart';

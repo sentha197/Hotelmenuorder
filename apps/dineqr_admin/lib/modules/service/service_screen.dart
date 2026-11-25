@@ -567,7 +567,7 @@ class _TableTile extends StatelessWidget {
               ),
             ),
             Text(
-              '${table.seats} seats',
+              AppFormat.count(table.seats, 'seat'),
               style: AppTypography.caption.copyWith(fontSize: 10),
             ),
           ],

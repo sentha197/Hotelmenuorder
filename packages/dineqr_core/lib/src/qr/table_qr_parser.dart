@@ -24,9 +24,14 @@ sealed class TableQrResult {
 }
 
 final class ValidTableQr extends TableQrResult {
-  const ValidTableQr(this.tableNumber);
+  const ValidTableQr(this.tableNumber, {this.cardKey});
 
   final int tableNumber;
+
+  /// The key printed on the table's card (`DINEQR:TABLE:05:<key>`,
+  /// `<site>/t/05?k=<key>`), which the server needs to start the table's
+  /// session; null for a code without one.
+  final String? cardKey;
 }
 
 /// The restaurant's single takeaway code: an order to collect, with no
@@ -43,7 +48,9 @@ final class InvalidTableQr extends TableQrResult {
 
 /// Parses DineQR QR payloads:
 ///
-/// - `DINEQR:TABLE:05` — order for table 5 (dine-in);
+/// - `DINEQR:TABLE:05:<key>` — order for table 5 (dine-in), with the key
+///   printed on its card: the server starts a table session only with it,
+///   so knowing a table number is not enough to order from elsewhere;
 /// - `DINEQR:TAKEAWAY` — order to collect, no table;
 /// - with [webBase] set, the same codes as links to the DineQR web app,
 ///   `<webBase>/t/05` and `<webBase>/takeaway`, which a phone camera or
@@ -128,20 +135,33 @@ abstract final class TableQrParser {
     );
   }
 
-  /// The web app link for [table] (or takeaway), e.g. `https://site/t/05`.
-  static String linkFor(int table, Uri base) {
+  /// The web app link for [table] (or takeaway), e.g.
+  /// `https://site/t/05?k=<key>`.
+  static String linkFor(int table, Uri base, {String? cardKey}) {
     final root = base.toString().replaceFirst(RegExp(r'/+$'), '');
-    return OrderTables.isTakeaway(table)
-        ? '$root/takeaway'
-        : '$root/t/${table.toString().padLeft(2, '0')}';
+    if (OrderTables.isTakeaway(table)) return '$root/takeaway';
+    final key = isCardKey(cardKey) ? '?k=$cardKey' : '';
+    return '$root/t/${table.toString().padLeft(2, '0')}$key';
   }
 
   /// What a table's printed code holds: its web link when [webBase] is
-  /// set, otherwise its payload.
-  static String codeFor(int table) {
+  /// set, otherwise its payload; with the table's [cardKey] (from the
+  /// server's staff table list) so guests who scan it can start a session.
+  static String codeFor(int table, {String? cardKey}) {
     final base = webBase;
-    return base == null ? payloadFor(table) : linkFor(table, base);
+    return base == null
+        ? payloadFor(table, cardKey: cardKey)
+        : linkFor(table, base, cardKey: cardKey);
   }
+
+  static final RegExp _cardKey = RegExp(
+    r'^[0-9a-f]{1,64}$',
+    caseSensitive: false,
+  );
+
+  /// Whether [value] looks like a printed card key (hex).
+  static bool isCardKey(String? value) =>
+      value != null && _cardKey.hasMatch(value);
 
   static final RegExp _linkTable = RegExp(
     r'^/t/(\d{1,3})/?$',
@@ -177,7 +197,10 @@ abstract final class TableQrParser {
         path = path.substring(root.length);
       }
       final table = _linkTable.firstMatch(path);
-      if (table != null) return '$prefix${table.group(1)}';
+      if (table != null) {
+        final key = uri.queryParameters['k'];
+        return '$prefix${table.group(1)}${isCardKey(key) ? ':$key' : ''}';
+      }
       if (_linkTakeaway.hasMatch(path)) return takeawayPayload;
     }
     return '';
@@ -197,7 +220,11 @@ abstract final class TableQrParser {
   /// Without restaurant configuration, tables are numbered 1 to [maxTable].
   static const maxTable = 30;
 
-  static final RegExp _digits = RegExp(r'^\d{1,3}$');
+  /// The table number, then its card key if the code carries one.
+  static final RegExp _tableAndKey = RegExp(
+    r'^(\d{1,3})(?::([0-9a-f]{1,64}))?$',
+    caseSensitive: false,
+  );
 
   /// [tableExists] and [tableActive] check the number against the
   /// restaurant's configured tables when they are known. [takeawayEnabled]
@@ -233,11 +260,13 @@ abstract final class TableQrParser {
     if (matched.isEmpty) {
       return const InvalidTableQr(TableQrError.unrecognized);
     }
-    final tablePart = value.substring(matched.first.length).trim();
-    if (!_digits.hasMatch(tablePart)) {
+    final parts = _tableAndKey.firstMatch(
+      value.substring(matched.first.length).trim(),
+    );
+    if (parts == null) {
       return const InvalidTableQr(TableQrError.unrecognized);
     }
-    final table = int.parse(tablePart);
+    final table = int.parse(parts.group(1)!);
     // Table zero is the takeaway sentinel, never a real table a code can
     // name.
     if (OrderTables.isTakeaway(table)) {
@@ -250,10 +279,12 @@ abstract final class TableQrParser {
     if (tableActive != null && !tableActive(table)) {
       return const InvalidTableQr(TableQrError.tableInactive);
     }
-    return ValidTableQr(table);
+    return ValidTableQr(table, cardKey: parts.group(2));
   }
 
-  static String payloadFor(int table) => OrderTables.isTakeaway(table)
+  static String payloadFor(int table, {String? cardKey}) =>
+      OrderTables.isTakeaway(table)
       ? takeawayPayload
-      : '$prefix${table.toString().padLeft(2, '0')}';
+      : '$prefix${table.toString().padLeft(2, '0')}'
+            '${isCardKey(cardKey) ? ':$cardKey' : ''}';
 }

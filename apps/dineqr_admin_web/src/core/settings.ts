@@ -166,6 +166,8 @@ export interface RestaurantTable {
   area: string;
   /** Inactive tables cannot start new orders. */
   isActive: boolean;
+  /** The key printed on its card (from the server; see core/qr). */
+  qrKey?: string;
 }
 
 export const tableFromJson = (json: Json): RestaurantTable => ({
@@ -173,6 +175,7 @@ export const tableFromJson = (json: Json): RestaurantTable => ({
   seats: (json.seats as number | undefined) ?? 4,
   area: (json.area as string | undefined) ?? '',
   isActive: (json.active as boolean | undefined) ?? true,
+  ...(typeof json.qrKey === 'string' && json.qrKey ? { qrKey: json.qrKey } : {}),
 });
 
 export const tableToJson = (t: RestaurantTable): Json => ({

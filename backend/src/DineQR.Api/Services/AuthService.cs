@@ -15,6 +15,7 @@ public sealed partial class AuthService(
     IPasswordHasher<User> hasher,
     AuditTrail audit,
     NetworkAccessService network,
+    TableCodes tableCodes,
     TimeProvider clock)
 {
     public const int MaxFailedAttempts = 5;
@@ -185,7 +186,9 @@ public sealed partial class AuthService(
 
     // ------------------------------------------------------------ guests
 
-    [GeneratedRegex(@"^(DINEQR|BITEANDDINE):TABLE:\s*(\d{1,3})$", RegexOptions.IgnoreCase)]
+    /// `DINEQR:TABLE:05:<key>`: the table number and the key printed on its
+    /// card (TableCodes). Without the key it is only a table number.
+    [GeneratedRegex(@"^(DINEQR|BITEANDDINE):TABLE:\s*(\d{1,3})(?::([0-9a-f]{1,64}))?$", RegexOptions.IgnoreCase)]
     private static partial Regex TableQr();
 
     /// The single takeaway QR code, which carries no table. Codes printed
@@ -233,6 +236,16 @@ public sealed partial class AuthService(
             {
                 throw ApiException.Conflict("tableInactive",
                     "This table is not taking orders right now. Please ask a staff member.");
+            }
+            // A new session needs the code printed on the table: a table
+            // number alone (typed in, or guessed) is refused. A guest who
+            // already holds this table's session (a rescan or a resume) has
+            // shown it before.
+            var keepsSession = currentSession != null && currentTable == number;
+            if (tableCodes.RequireCode && !keepsSession && !tableCodes.IsValid(number, match.Groups[3].Value))
+            {
+                throw new ApiException(StatusCodes.Status403Forbidden, "tableCodeRequired",
+                    "Scan the QR code printed on your table to start ordering.");
             }
         }
         // With the dine-in Wi-Fi restriction on, a table's session is issued

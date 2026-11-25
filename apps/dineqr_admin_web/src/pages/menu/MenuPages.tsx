@@ -13,9 +13,11 @@ import { Empty, Notice, PageSkeleton } from '@/components/ui/Feedback';
 import { FilterChips, SearchField, Segmented, Select, Switch, SwitchRow, TextArea, TextField } from '@/components/ui/Form';
 import { ActionMenu } from '@/components/ui/Menu';
 import { Page } from '@/components/ui/Page';
+import { toast } from '@/components/ui/Toast';
 import { ValidationError } from '@/core/access';
 import { spiceLabel, spiceLevels, uniqueId, type AddOn, type MenuCategory, type MenuItem, type PortionOption, type SpiceLevel } from '@/core/menu';
 import { Currency, parseRupees } from '@/core/money';
+import { AppFormat } from '@/core/time';
 import { deleteCategory, reorderCategories, saveCategory, saveMenuItem, setCategoryActive, setDishArchived, setDishAvailable, uploadDishPhoto } from '@/state/actions';
 import { useMenu } from '@/state/data';
 import { runAction, useAction } from '@/state/run';
@@ -42,7 +44,7 @@ export function MenuPage() {
   return (
     <Page
       title="Menu"
-      subtitle={`${items.filter((i) => !i.isArchived).length} dishes · ${categories.length} categories`}
+      subtitle={`${AppFormat.count(items.filter((i) => !i.isArchived).length, 'dish', 'dishes')} · ${AppFormat.count(categories.length, 'category', 'categories')}`}
       actions={
         tab === 'dishes'
           ? canEdit && (
@@ -200,7 +202,7 @@ function CategoryRow({ category: c, index, count, dishes, canEdit, onEdit, onMov
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14px] font-semibold text-ink">{c.label}</p>
         <p className="text-[12px] text-muted">
-          {dishes} dishes{c.isActive ? '' : ' · hidden from guests'}
+          {AppFormat.count(dishes, 'dish', 'dishes')}{c.isActive ? '' : ' · hidden from guests'}
         </p>
       </div>
       {canEdit && (
@@ -294,6 +296,30 @@ interface DishForm {
   defaultSpice: SpiceLevel;
   portions: OptionRow[];
   addOns: OptionRow[];
+}
+
+type DishErrors = Partial<Record<'name' | 'categoryId' | 'price' | 'prep', string>>;
+/** Form order, for focusing the first problem. */
+const dishFieldOrder = ['name', 'categoryId', 'price', 'prep'] as const;
+
+/** The required fields' problems (the same rules as validateItem, per field). */
+function dishFieldErrors(f: DishForm, items: MenuItem[], original: MenuItem | null, categories: MenuCategory[]): DishErrors {
+  const errors: DishErrors = {};
+  const name = f.name.trim();
+  if (!name) errors.name = 'Enter the dish name.';
+  else if (name.length < 2) errors.name = 'Dish name must be 2 to 40 characters.';
+  else if (items.some((o) => o.id !== original?.id && !o.isArchived && o.name.trim().toLowerCase() === name.toLowerCase())) {
+    errors.name = `Another dish is already called "${name}".`;
+  }
+  if (!categories.some((c) => c.id === f.categoryId)) errors.categoryId = 'Choose a category.';
+  const price = parseRupees(f.price);
+  if (!f.price.trim()) errors.price = 'Enter a price.';
+  else if (price == null) errors.price = 'Enter a price, e.g. 180 or 180.50.';
+  else if (price < 100 || price > 10_000_000) errors.price = `Price must be between ${Currency.format(100)} and ${Currency.format(10_000_000)}.`;
+  const prep = /^\d+$/.test(f.prep.trim()) ? Number.parseInt(f.prep.trim(), 10) : NaN;
+  if (!f.prep.trim()) errors.prep = 'Enter the preparation time.';
+  else if (!Number.isFinite(prep) || prep < 1 || prep > 180) errors.prep = 'Preparation time must be 1 to 180 minutes.';
+  return errors;
 }
 
 /** Adds or edits a dish (DishEditorScreen). */
@@ -413,7 +439,23 @@ function DishEditor({ original, items, categories }: { original: MenuItem | null
     };
   };
 
+  /**
+   * Every required field that is missing or invalid, all at once (not only
+   * the first), so an empty form marks name, price, prep time and category
+   * together.
+   */
+  const [errors, setErrors] = useState<DishErrors>({});
+  const clearError = (field: keyof DishErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
+
   const save = handleSubmit(async (f) => {
+    const found = dishFieldErrors(f, items, original, categories);
+    setErrors(found);
+    const invalid = dishFieldOrder.filter((k) => found[k]);
+    if (invalid.length > 0) {
+      toast(invalid.length === 1 ? found[invalid[0]!]! : `Fill in the ${invalid.length} highlighted fields.`, 'error');
+      document.getElementById(`dish-${invalid[0]}`)?.focus();
+      return;
+    }
     const ok = await run(() => saveMenuItem(build(f)), { success: `Saved ${f.name.trim()}` });
     if (ok) navigate('/menu');
   });
@@ -439,8 +481,8 @@ function DishEditor({ original, items, categories }: { original: MenuItem | null
         {original && <Notice tone="info">Price changes apply to new orders only. Existing orders and bills keep the price they were placed at.</Notice>}
         <SectionCard title="Basics" index={0}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Name" maxLength={40} showCount value={v.name} wrapperClassName="sm:col-span-2" {...register('name')} />
-            <Select label="Category" {...register('categoryId')}>
+            <TextField id="dish-name" label="Name" required maxLength={40} showCount value={v.name} wrapperClassName="sm:col-span-2" error={errors.name} {...register('name', { onChange: () => clearError('name') })} />
+            <Select id="dish-categoryId" label="Category" required error={errors.categoryId} {...register('categoryId', { onChange: () => clearError('categoryId') })}>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.isActive ? c.label : `${c.label} (hidden)`}
@@ -448,8 +490,8 @@ function DishEditor({ original, items, categories }: { original: MenuItem | null
               ))}
             </Select>
             <div className="grid grid-cols-2 gap-3">
-              <TextField label="Price" inputMode="decimal" prefix={Currency.symbol} {...register('price')} />
-              <TextField label="Prep time" inputMode="numeric" suffix="min" {...register('prep')} />
+              <TextField id="dish-price" label="Price" required inputMode="decimal" prefix={Currency.symbol} error={errors.price} {...register('price', { onChange: () => clearError('price') })} />
+              <TextField id="dish-prep" label="Prep time" required inputMode="numeric" suffix="min" error={errors.prep} {...register('prep', { onChange: () => clearError('prep') })} />
             </div>
             <Segmented
               name="dish-veg"

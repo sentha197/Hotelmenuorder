@@ -59,9 +59,21 @@ abstract final class AppFormat {
   /// `1 item`, `3 items`
   static String itemCount(int count) => count == 1 ? '1 item' : '$count items';
 
-  /// `5 min`, `1 h 05 min`
+  /// A count with its noun in the right number: `1 order`, `3 orders`,
+  /// `1 dish`, `2 dishes` (give [plural] when it is not [singular] + s).
+  static String count(int count, String singular, [String? plural]) =>
+      '$count ${count == 1 ? singular : plural ?? '${singular}s'}';
+
+  /// `5 min`, `1 h 05 min`, `2 d 3 h` (a day or more: minutes no longer
+  /// matter).
   static String minutes(int value) {
-    if (value < 60) return '$value min';
-    return '${value ~/ 60} h ${(value % 60).toString().padLeft(2, '0')} min';
+    final v = value < 0 ? 0 : value;
+    if (v < 60) return '$v min';
+    if (v < 24 * 60) {
+      return '${v ~/ 60} h ${(v % 60).toString().padLeft(2, '0')} min';
+    }
+    final days = v ~/ (24 * 60);
+    final hours = (v % (24 * 60)) ~/ 60;
+    return hours == 0 ? '$days d' : '$days d $hours h';
   }
 }

@@ -232,6 +232,24 @@
     background-clip: text;
     color: transparent;
   }
+  /* Shiny text (after React Bits' ShinyText): the brand gradient with a
+     band of light sweeping across it every few seconds. */
+  .text-shiny {
+    background:
+      linear-gradient(115deg, transparent 0%, transparent 38%, var(--shine) 50%, transparent 62%, transparent 100%) 150% 0 / 250% 100% no-repeat,
+      linear-gradient(100deg, var(--ink) 0%, var(--ink) 40%, var(--brand-text) 75%, var(--ember-text) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shine 3.2s cubic-bezier(0.45, 0, 0.25, 1) 0.4s infinite;
+  }
+  /* Gold in dark mode: white would vanish on the near-white ink. */
+  .text-shiny {
+    --shine: #ffc46b;
+  }
+  [data-theme='light'] .text-shiny {
+    --shine: rgba(255, 214, 160, 0.95);
+  }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
@@ -314,6 +332,20 @@
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 44px 44px,
     var(--bg);
   mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
+}
+
+@keyframes shine {
+  0% {
+    background-position:
+      150% 0,
+      0 0;
+  }
+  70%,
+  100% {
+    background-position:
+      -60% 0,
+      0 0;
+  }
 }
 
 @keyframes shimmer {

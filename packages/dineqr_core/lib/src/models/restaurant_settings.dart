@@ -232,6 +232,7 @@ class RestaurantTable {
     this.seats = 4,
     this.area = '',
     this.isActive = true,
+    this.qrKey,
   });
 
   factory RestaurantTable.fromJson(Map<String, dynamic> json) =>
@@ -240,6 +241,7 @@ class RestaurantTable {
         seats: json['seats'] as int? ?? 4,
         area: json['area'] as String? ?? '',
         isActive: json['active'] as bool? ?? true,
+        qrKey: json['qrKey'] as String?,
       );
 
   final int number;
@@ -251,12 +253,17 @@ class RestaurantTable {
   /// Inactive tables cannot start new orders.
   final bool isActive;
 
+  /// The key printed on the table's card (staff table list only; see
+  /// [TableQrParser.codeFor]). Never sent back: the server derives it.
+  final String? qrKey;
+
   RestaurantTable copyWith({int? seats, String? area, bool? isActive}) =>
       RestaurantTable(
         number: number,
         seats: seats ?? this.seats,
         area: area ?? this.area,
         isActive: isActive ?? this.isActive,
+        qrKey: qrKey,
       );
 
   Map<String, dynamic> toJson() => {

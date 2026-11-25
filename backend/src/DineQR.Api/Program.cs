@@ -85,6 +85,9 @@ services.AddSingleton(network);
 services.AddSingleton<HostAddressCache>();
 services.AddScoped<NetworkAccessService>();
 services.AddScoped<SettingsService>();
+// The keys printed on table cards: a table session needs the scanned card.
+services.AddSingleton(config.GetSection("Tables").Get<TableCodeOptions>() ?? new TableCodeOptions());
+services.AddSingleton<TableCodes>();
 services.AddScoped<StaffService>();
 services.AddScoped<InventoryService>();
 services.AddScoped<ReportService>();
@@ -171,6 +174,10 @@ app.UseWhen(
             && !http.Request.Path.StartsWithSegments("/api/v1/guest/sessions")
             && !http.Request.Path.StartsWithSegments("/hubs"),
     branch => branch.UseResponseCompression());
+// Browser security headers on every response (SecurityHeaders), and HSTS
+// outside development (Render terminates HTTPS; the forwarded scheme says so).
+app.UseSecurityHeaders();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();

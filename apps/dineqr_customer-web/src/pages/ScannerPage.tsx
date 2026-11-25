@@ -10,7 +10,7 @@ import { Sheet } from '../components/Sheet';
 import { Button, DemoTag, IconButton, QrLoader, SuccessEmblem } from '../components/ui';
 import { allowedQrOrigins, basePath } from '../config';
 import { OrderTables, TAKEAWAY_TABLE } from '../core/orders';
-import { parseTableQr, payloadFor, qrErrorMessage, tableOf, TAKEAWAY_PAYLOAD } from '../core/qr';
+import { keyOf, parseTableQr, payloadFor, qrErrorMessage, tableOf, TAKEAWAY_PAYLOAD } from '../core/qr';
 import { AppFormat } from '../core/time';
 import { useQrScanner, type CameraIssue } from '../hooks/useQrScanner';
 import { paths } from '../routes/paths';
@@ -97,7 +97,7 @@ export function ScannerPage() {
         setDetected(table);
         navigator.vibrate?.(20);
         // The confirmation beat, then the table's own page.
-        window.setTimeout(() => navigate(paths.table(table), { replace: true }), reduced ? 300 : 900);
+        window.setTimeout(() => navigate(paths.table(table, keyOf(result)), { replace: true }), reduced ? 300 : 900);
         return true;
       };
       if (settings.state === 'ready') return validate();

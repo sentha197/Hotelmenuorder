@@ -5,6 +5,7 @@ import 'package:dineqr_admin/modules/dashboard/dashboard_screen.dart';
 import 'package:dineqr_admin/modules/offers/offers_screen.dart';
 import 'package:dineqr_admin/shell/admin_modules.dart';
 import 'package:dineqr_core/dineqr_core.dart';
+import 'package:dineqr_design_system/dineqr_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -45,9 +46,7 @@ Future<MemoryStore> storeWithOffers() async {
 /// clears any snackbar that could cover it.
 Future<void> centre(WidgetTester tester, Finder finder) async {
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
-  tester
-      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
-      .clearSnackBars();
+  hideAppSnackBar();
   await tester.pump(const Duration(milliseconds: 400));
 }
 

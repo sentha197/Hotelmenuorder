@@ -61,6 +61,69 @@ enum _TypeFilter {
   };
 }
 
+/// "Showing 25–48 of 130 orders" with Previous / Next and the page number.
+class _OrderPager extends StatelessWidget {
+  const _OrderPager({
+    required this.first,
+    required this.last,
+    required this.total,
+    required this.page,
+    required this.pages,
+    required this.onPage,
+  });
+
+  final int first;
+  final int last;
+  final int total;
+  final int page;
+  final int pages;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: 'Order list pages',
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.sm,
+        children: [
+          Text(
+            'Showing $first–$last of ${AppFormat.count(total, 'order')}',
+            style: AppTypography.caption,
+          ),
+          if (pages > 1)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  onPressed: page > 1 ? () => onPage(page - 1) : null,
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  label: const Text('Previous'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'Page $page of $pages',
+                    style: AppTypography.label,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: page < pages ? () => onPage(page + 1) : null,
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  label: const Text('Next'),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Live order management for staff.
 class AdminOrdersScreen extends StatefulWidget {
   const AdminOrdersScreen({super.key});
@@ -75,6 +138,18 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   _Period _period = _Period.all;
   _TypeFilter _type = _TypeFilter.all;
   String _query = '';
+
+  /// The page of the list being shown (1-based); every new search or
+  /// filter starts again at page 1.
+  int _page = 1;
+
+  /// Orders per page.
+  static const pageSize = 24;
+
+  void _filter(VoidCallback change) => setState(() {
+    change();
+    _page = 1;
+  });
 
   @override
   void dispose() {
@@ -123,9 +198,17 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         }
         return b.createdAt.compareTo(a.createdAt);
       });
+    final pages = shown.isEmpty ? 1 : (shown.length + pageSize - 1) ~/ pageSize;
+    // A page past the end (orders served or filtered away meanwhile) shows
+    // the last page instead.
+    final page = _page.clamp(1, pages);
+    final first = (page - 1) * pageSize;
+    final rows = shown.skip(first).take(pageSize).toList();
     return AdminPage(
       title: 'Orders',
-      subtitle: '${orders.where((o) => o.isActive).length} in progress',
+      subtitle:
+          '${AppFormat.count(orders.where((o) => o.isActive).length, 'order')} '
+          'in progress',
       actions: [
         if (admin.can(Permission.createOrders))
           PrimaryButton(
@@ -144,14 +227,14 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         AdminSearchField(
           controller: _search,
           hint: 'Search order id, table number or "takeaway"',
-          onChanged: (value) => setState(() => _query = value),
+          onChanged: (value) => _filter(() => _query = value),
         ),
         const SizedBox(height: AppSpacing.md),
         FilterChipBar<_Period>(
           values: _Period.values,
           selected: _period,
           labelOf: (p) => p.label,
-          onSelected: (p) => setState(() => _period = p),
+          onSelected: (p) => _filter(() => _period = p),
         ),
         const SizedBox(height: AppSpacing.sm),
         FilterChipBar<_TypeFilter>(
@@ -159,7 +242,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
           selected: _type,
           labelOf: (t) => t.label,
           countOf: (t) => inScope.where(t.matches).length,
-          onSelected: (t) => setState(() => _type = t),
+          onSelected: (t) => _filter(() => _type = t),
         ),
         const SizedBox(height: AppSpacing.sm),
         FilterChipBar<_StatusFilter>(
@@ -167,7 +250,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
           selected: _status,
           labelOf: (s) => s.label,
           countOf: (s) => scoped.where(s.matches).length,
-          onSelected: (s) => setState(() => _status = s),
+          onSelected: (s) => _filter(() => _status = s),
         ),
         const SizedBox(height: AppSpacing.lg),
         if (shown.isEmpty)
@@ -177,7 +260,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             message: 'Try another filter or period.',
           )
         else
-          for (final (index, order) in shown.take(80).indexed)
+          for (final (index, order) in rows.indexed)
             FadeSlideIn(
               key: ValueKey(order.id),
               index: index,
@@ -186,12 +269,14 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                 child: AdminOrderCard(order: order),
               ),
             ),
-        if (shown.length > 80)
-          Text(
-            'Showing the first 80 of ${shown.length}. Narrow the filters to '
-            'see more.',
-            textAlign: TextAlign.center,
-            style: AppTypography.caption,
+        if (shown.isNotEmpty)
+          _OrderPager(
+            first: first + 1,
+            last: first + rows.length,
+            total: shown.length,
+            page: page,
+            pages: pages,
+            onPage: (next) => setState(() => _page = next),
           ),
       ],
     );

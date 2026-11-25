@@ -10,6 +10,10 @@ import { TAKEAWAY_TABLE } from './orders';
  * - a link to this web app, `https://<site>/t/05` or `https://<site>/takeaway`,
  *   which a phone camera or Google Lens opens straight in the browser.
  *
+ * A table's printed code also carries its card key (`DINEQR:TABLE:05:<key>`,
+ * `https://<site>/t/05?k=<key>`): the server starts a table session only with
+ * it, so knowing a table number is not enough to order from elsewhere.
+ *
  * Either way the code only says where an order is placed. The server checks
  * the table (and that takeaway is open) again when the guest session starts
  * and on every order; a link is never followed to another website.
@@ -33,7 +37,7 @@ export const qrErrorMessage: Record<QrError, string> = {
 };
 
 export type QrResult =
-  | { kind: 'table'; table: number }
+  | { kind: 'table'; table: number; key?: string }
   | { kind: 'takeaway' }
   | { kind: 'invalid'; error: QrError };
 
@@ -60,15 +64,20 @@ export interface QrContext {
   takeawayEnabled?: boolean;
 }
 
-/** The canonical payload the server's `/guest/sessions` accepts. */
-export function payloadFor(table: number): string {
-  return table === TAKEAWAY_TABLE ? TAKEAWAY_PAYLOAD : `${PAYLOAD_PREFIX}${table.toString().padStart(2, '0')}`;
+/** A table card key: hex, as the server prints it. */
+export const isTableKey = (value: string | null | undefined): value is string => !!value && /^[0-9a-f]{1,64}$/i.test(value);
+
+/** The canonical payload the server's `/guest/sessions` accepts, with the card key when known. */
+export function payloadFor(table: number, key?: string | null): string {
+  if (table === TAKEAWAY_TABLE) return TAKEAWAY_PAYLOAD;
+  return `${PAYLOAD_PREFIX}${table.toString().padStart(2, '0')}${isTableKey(key) ? `:${key}` : ''}`;
 }
 
-/** The web link printed on a table's code, e.g. `https://site/t/05`. */
-export function linkFor(table: number, origin: string, basePath = '/'): string {
+/** The web link printed on a table's code, e.g. `https://site/t/05?k=<key>`. */
+export function linkFor(table: number, origin: string, basePath = '/', key?: string | null): string {
   const base = `${origin.replace(/\/+$/, '')}${normalizeBase(basePath)}`;
-  return table === TAKEAWAY_TABLE ? `${base}takeaway` : `${base}t/${table.toString().padStart(2, '0')}`;
+  if (table === TAKEAWAY_TABLE) return `${base}takeaway`;
+  return `${base}t/${table.toString().padStart(2, '0')}${isTableKey(key) ? `?k=${key}` : ''}`;
 }
 
 const normalizeBase = (basePath: string) => `/${basePath.replace(/^\/+|\/+$/g, '')}/`.replace('//', '/');
@@ -106,7 +115,9 @@ export function toPayload(raw: string | null | undefined, ctx: Pick<QrContext, '
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return { error: 'unrecognized' };
   const route = routeFromPath(url.pathname, ctx.basePath);
   if (!route) return { error: 'unrecognized' };
-  return { payload: route.kind === 'takeaway' ? TAKEAWAY_PAYLOAD : `${PAYLOAD_PREFIX}${route.table}` };
+  if (route.kind === 'takeaway') return { payload: TAKEAWAY_PAYLOAD };
+  const key = url.searchParams.get('k');
+  return { payload: `${PAYLOAD_PREFIX}${route.table}${isTableKey(key) ? `:${key}` : ''}` };
 }
 
 /** Validates a scanned value against the restaurant's tables. */
@@ -121,16 +132,20 @@ export function parseTableQr(raw: string | null | undefined, ctx: QrContext): Qr
   }
   const prefix = [PAYLOAD_PREFIX, ...legacyPrefixes].find((p) => upper.startsWith(p));
   if (!prefix) return { kind: 'invalid', error: 'unrecognized' };
-  const tablePart = value.slice(prefix.length).trim();
-  if (!/^\d{1,3}$/.test(tablePart)) return { kind: 'invalid', error: 'unrecognized' };
-  const table = Number(tablePart);
+  const match = /^(\d{1,3})(?::([0-9a-f]{1,64}))?$/i.exec(value.slice(prefix.length).trim());
+  if (!match) return { kind: 'invalid', error: 'unrecognized' };
+  const table = Number(match[1]);
+  const key = match[2];
   // Table zero is the takeaway sentinel, never a real table.
   if (table === TAKEAWAY_TABLE) return { kind: 'invalid', error: 'invalidTable' };
   const exists = ctx.tableExists ? table >= 1 && ctx.tableExists(table) : table >= 1 && table <= MAX_TABLE_WITHOUT_CONFIG;
   if (!exists) return { kind: 'invalid', error: 'invalidTable' };
   if (ctx.tableActive && !ctx.tableActive(table)) return { kind: 'invalid', error: 'tableInactive' };
-  return { kind: 'table', table };
+  return key ? { kind: 'table', table, key } : { kind: 'table', table };
 }
+
+/** The card key a valid table result carries, if any. */
+export const keyOf = (result: QrResult): string | undefined => (result.kind === 'table' ? result.key : undefined);
 
 export const tableOf = (result: QrResult): number | null =>
   result.kind === 'table' ? result.table : result.kind === 'takeaway' ? TAKEAWAY_TABLE : null;

@@ -1177,9 +1177,11 @@
   cursor: pointer;
 }
 
+/* Wide and tall enough for the whole offer: the benefit and its terms wrap
+   (two lines each) instead of being cut off, so every coupon is readable. */
 .offer-ticket {
-  width: 248px;
-  height: 68px;
+  width: min(78vw, 288px);
+  min-height: 84px;
   display: flex;
   align-items: stretch;
   text-align: left;
@@ -1218,24 +1220,51 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 6px 6px 6px 10px;
+  gap: 2px;
+  padding: 10px 8px 10px 14px;
 }
 
+.offer-ticket__benefit,
+.offer-ticket__terms {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.offer-ticket__benefit {
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.offer-ticket__terms {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+
+.offer-ticket__terms:empty { display: none; }
+
 .offer-ticket__code {
-  margin-top: 2px;
+  margin-top: 4px;
   color: var(--accent-text);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 .offer-ticket.is-applied .offer-ticket__code { color: var(--success); }
 
 .offer-ticket__apply {
   align-self: center;
-  padding-right: 10px;
+  flex: none;
+  padding-right: 12px;
   color: var(--accent-text);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 

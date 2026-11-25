@@ -1,4 +1,4 @@
-import { Armchair, Ban, CircleCheck, CircleX, FileText, Plus, ReceiptText, SearchX, ShoppingBag, StickyNote, Star } from 'lucide-react';
+import { Armchair, Ban, ChevronLeft, ChevronRight, CircleCheck, CircleX, FileText, Plus, ReceiptText, SearchX, ShoppingBag, StickyNote, Star } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -45,7 +45,8 @@ type TypeFilter = 'all' | 'dineIn' | 'takeaway';
 const typeLabel: Record<TypeFilter, string> = { all: 'Dine-in & takeaway', dineIn: 'Dine-in', takeaway: 'Takeaway' };
 const matchesType = (t: TypeFilter, o: RestaurantOrder) => (t === 'all' ? true : t === 'takeaway' ? Orders.isTakeaway(o) : !Orders.isTakeaway(o));
 
-const PAGE = 80;
+/** Orders per page of the list. */
+export const ORDERS_PAGE_SIZE = 24;
 
 /** Live order management for staff (AdminOrdersScreen). */
 export function OrdersPage() {
@@ -57,7 +58,12 @@ export function OrdersPage() {
   const [status, setStatus] = useState<StatusFilter>('active');
   const [period, setPeriod] = useState<Period>('all');
   const [type, setType] = useState<TypeFilter>('all');
-  const [limit, setLimit] = useState(PAGE);
+  const [page, setPage] = useState(1);
+  /** A new search or filter starts again at the first page. */
+  const filtered = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setPage(1);
+  };
 
   const { scoped, inScope, shown } = useMemo(() => {
     const now = new Date();
@@ -84,7 +90,7 @@ export function OrdersPage() {
   return (
     <Page
       title="Orders"
-      subtitle={`${orders.filter(Orders.isActive).length} in progress`}
+      subtitle={`${AppFormat.count(orders.filter(Orders.isActive).length, 'order')} in progress`}
       actions={
         can('createOrders') && (
           <Button variant="primary" icon={Plus} onClick={() => navigate('/orders/new')}>
@@ -93,34 +99,64 @@ export function OrdersPage() {
         )
       }
     >
-      <SearchField value={search} onChange={setSearch} placeholder='Search order id, table number or "takeaway"' />
+      <SearchField value={search} onChange={filtered(setSearch)} placeholder='Search order id, table number or "takeaway"' />
       <div className="flex flex-col gap-2.5">
-        <FilterChips name="orders-period" values={['today', 'week', 'all'] as Period[]} selected={period} labelOf={(p) => periodLabel[p]} onSelect={setPeriod} />
-        <FilterChips name="orders-type" values={['all', 'dineIn', 'takeaway'] as TypeFilter[]} selected={type} labelOf={(t) => typeLabel[t]} countOf={(t) => inScope.filter((o) => matchesType(t, o)).length} onSelect={setType} />
-        <FilterChips name="orders-status" values={statusFilters} selected={status} labelOf={(s) => statusFilterLabel[s]} countOf={(s) => scoped.filter((o) => matchesStatus(s, o)).length} onSelect={setStatus} />
+        <FilterChips name="orders-period" values={['today', 'week', 'all'] as Period[]} selected={period} labelOf={(p) => periodLabel[p]} onSelect={filtered(setPeriod)} />
+        <FilterChips name="orders-type" values={['all', 'dineIn', 'takeaway'] as TypeFilter[]} selected={type} labelOf={(t) => typeLabel[t]} countOf={(t) => inScope.filter((o) => matchesType(t, o)).length} onSelect={filtered(setType)} />
+        <FilterChips name="orders-status" values={statusFilters} selected={status} labelOf={(s) => statusFilterLabel[s]} countOf={(s) => scoped.filter((o) => matchesStatus(s, o)).length} onSelect={filtered(setStatus)} />
       </div>
       {query.isPending ? (
         <PageSkeleton />
       ) : shown.length === 0 ? (
         <Empty icon={ReceiptText} title="No orders here" message="Try another filter or period." />
       ) : (
-        <>
-          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-            {shown.slice(0, limit).map((o, i) => (
-              <OrderCard key={o.id} order={o} index={i} />
-            ))}
-          </div>
-          {shown.length > limit && (
-            <div className="flex flex-col items-center gap-2">
-              <p className="text-[12px] text-faint">
-                Showing {limit} of {shown.length}.
-              </p>
-              <Button onClick={() => setLimit((l) => l + PAGE)}>Show more</Button>
-            </div>
-          )}
-        </>
+        <OrderPages orders={shown} page={page} onPage={setPage} />
       )}
     </Page>
+  );
+}
+
+/**
+ * One page of [orders] with a pager under it: "Showing 25–48 of 130",
+ * Previous / Next and the page number. A page past the end (orders served
+ * or filtered away meanwhile) shows the last page instead.
+ */
+function OrderPages({ orders, page, onPage }: { orders: RestaurantOrder[]; page: number; onPage: (page: number) => void }) {
+  const pages = Math.max(1, Math.ceil(orders.length / ORDERS_PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), pages);
+  const first = (current - 1) * ORDERS_PAGE_SIZE;
+  const rows = orders.slice(first, first + ORDERS_PAGE_SIZE);
+  const go = (next: number) => {
+    onPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  return (
+    <>
+      <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        {rows.map((o, i) => (
+          <OrderCard key={o.id} order={o} index={i} />
+        ))}
+      </div>
+      <nav className="flex flex-wrap items-center justify-between gap-3" aria-label="Order list pages">
+        <p className="text-[12.5px] text-faint" aria-live="polite">
+          Showing {first + 1}–{first + rows.length} of {AppFormat.count(orders.length, 'order')}
+        </p>
+        {pages > 1 && (
+          <div className="flex items-center gap-2">
+            <Button size="sm" icon={ChevronLeft} disabled={current <= 1} onClick={() => go(current - 1)} aria-label="Previous page">
+              Previous
+            </Button>
+            <span className="min-w-[92px] text-center text-[12.5px] font-semibold text-muted tabular" aria-current="page">
+              Page {current} of {pages}
+            </span>
+            <Button size="sm" disabled={current >= pages} onClick={() => go(current + 1)} aria-label="Next page">
+              Next
+              <ChevronRight size={15} aria-hidden />
+            </Button>
+          </div>
+        )}
+      </nav>
+    </>
   );
 }
 
@@ -335,7 +371,7 @@ export function NewOrderPage() {
                     <option value="">Choose a table</option>
                     {tables.map((t) => (
                       <option key={t.number} value={t.number}>
-                        Table {AppFormat.table(t.number)} · {t.seats} seats{t.area ? ` · ${t.area}` : ''}
+                        Table {AppFormat.table(t.number)} · {AppFormat.count(t.seats, 'seat')}{t.area ? ` · ${t.area}` : ''}
                       </option>
                     ))}
                   </Select>
@@ -402,7 +438,7 @@ export function NewOrderPage() {
         </div>
 
         <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24">
-          <SectionCard title="Summary" subtitle={lines.length ? `${lines.reduce((s, l) => s + l.quantity, 0)} items` : 'Add dishes to start'} index={3}>
+          <SectionCard title="Summary" subtitle={lines.length ? AppFormat.itemCount(lines.reduce((s, l) => s + l.quantity, 0)) : 'Add dishes to start'} index={3}>
             {lines.length > 0 && (
               <ul className="mb-4 flex flex-col gap-2">
                 {lines.map((l) => (
@@ -430,7 +466,7 @@ export function NewOrderPage() {
         <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="no-print fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-20 px-4 md:bottom-4 lg:hidden">
           <div className="panel-solid mx-auto flex max-w-xl items-center gap-3 rounded-2xl p-2.5 pl-4">
             <span className="min-w-0 flex-1 text-[13px] text-muted">
-              {lines.reduce((s, l) => s + l.quantity, 0)} items · <span className="font-bold tabular text-ink">{Currency.format(quote.bill.total)}</span>
+              {AppFormat.itemCount(lines.reduce((s, l) => s + l.quantity, 0))} · <span className="font-bold tabular text-ink">{Currency.format(quote.bill.total)}</span>
             </span>
             <Button variant="primary" loading={pending} onClick={() => void place()}>
               Place order

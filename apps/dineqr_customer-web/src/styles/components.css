@@ -938,7 +938,7 @@ textarea.input {
   z-index: 80;
   left: 0;
   right: 0;
-  bottom: calc(var(--toast-offset, 16px) + var(--safe-bottom));
+  top: calc(12px + var(--safe-top, env(safe-area-inset-top)));
   display: flex;
   justify-content: center;
   pointer-events: none;

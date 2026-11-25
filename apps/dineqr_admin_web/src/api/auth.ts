@@ -25,17 +25,42 @@ export interface SignedIn {
   sessionExpiresAt: Date;
 }
 
-/** The Flutter app's secure-storage key, kept for the same meaning. */
-const REFRESH_KEY = 'dineqr.staff.refresh';
+/**
+ * The refresh token never reaches page scripts: the server keeps it in an
+ * HttpOnly, Secure, SameSite=Strict cookie sent only to /api/v1/auth
+ * (asked for with the X-DineQR-Auth: cookie header). This browser only
+ * remembers, under [SIGNED_IN_KEY], that a sign-in exists (no secret), so a
+ * reload knows to ask the server and other tabs see a sign-out.
+ */
+const SIGNED_IN_KEY = 'dineqr.staff.signedIn';
+/** Where older builds kept the token itself: moved to the cookie once, then removed. */
+const LEGACY_REFRESH_KEY = 'dineqr.staff.refresh';
 const LOCK_NAME = 'dineqr.staff.refresh';
 
-function readStored(): string | null {
+/** Sends and receives the refresh cookie. */
+const cookieAuth = { withCredentials: true, headers: { 'X-DineQR-Auth': 'cookie' } } as const;
+
+function readLegacy(): string | null {
   try {
-    return window.localStorage.getItem(REFRESH_KEY);
+    return window.localStorage.getItem(LEGACY_REFRESH_KEY);
   } catch {
     return null;
   }
 }
+
+function readStored(): boolean {
+  try {
+    return window.localStorage.getItem(SIGNED_IN_KEY) === '1' || readLegacy() != null;
+  } catch {
+    return false;
+  }
+}
+
+/** The body for a refresh or sign-out: empty, or a token an older build stored. */
+const refreshBody = () => {
+  const legacy = readLegacy();
+  return legacy ? { refreshToken: legacy } : {};
+};
 
 /**
  * This tab's short-lived access token, kept in session storage so reloading
@@ -71,10 +96,11 @@ function writeAccess(value: StoredAccess | null) {
 /** Only an answer that refuses the token ends the session; rate limits and server errors keep it. */
 const refused = (error: unknown) => error instanceof ApiException && error.isUnauthorized;
 
-function writeStored(value: string | null) {
+function writeStored(signedIn: boolean) {
   try {
-    if (value == null) window.localStorage.removeItem(REFRESH_KEY);
-    else window.localStorage.setItem(REFRESH_KEY, value);
+    window.localStorage.removeItem(LEGACY_REFRESH_KEY);
+    if (signedIn) window.localStorage.setItem(SIGNED_IN_KEY, '1');
+    else window.localStorage.removeItem(SIGNED_IN_KEY);
   } catch {
     // Storage blocked (private mode): the session lasts until the tab closes.
   }
@@ -93,9 +119,9 @@ async function exclusively<T>(task: () => Promise<T>): Promise<T> {
 
 /**
  * Staff sign-in against the server (HttpAuthService). The short-lived access
- * token stays in memory; the refresh token is kept in this browser's storage
- * so staff stay signed in (up to the 8-hour session), as the Flutter app keeps
- * it in secure storage. A refresh always reads the newest stored token.
+ * token stays in memory (and this tab's session storage); the 8-hour refresh
+ * token lives only in the server's HttpOnly cookie, out of reach of page
+ * scripts, and the browser always sends the newest one.
  */
 export class AuthService {
   private access: string | null = null;
@@ -109,7 +135,7 @@ export class AuthService {
   constructor(private readonly plain: AxiosInstance) {
     // Signed out in another tab: this tab's session is gone too.
     window.addEventListener('storage', (event) => {
-      if (event.key === REFRESH_KEY && event.newValue == null && this.hasSession) {
+      if (event.key === SIGNED_IN_KEY && event.newValue == null && this.hasSession) {
         this.forget();
         this.onSessionLost?.('You signed out in another tab.');
       }
@@ -122,7 +148,7 @@ export class AuthService {
 
   async signIn(email: string, password: string): Promise<SignedIn> {
     try {
-      const { data } = await this.plain.post('/auth/login', { email: email.trim(), password });
+      const { data } = await this.plain.post('/auth/login', { email: email.trim(), password }, cookieAuth);
       return this.accept(data as Record<string, unknown>);
     } catch (error) {
       if (!(error instanceof ApiException)) throw new AuthException('unavailable');
@@ -165,10 +191,9 @@ export class AuthService {
       }
     }
     return exclusively(async () => {
-      const newest = readStored();
-      if (!newest) return null;
+      if (!readStored()) return null;
       try {
-        const { data } = await this.plain.post('/auth/refresh', { refreshToken: newest });
+        const { data } = await this.plain.post('/auth/refresh', refreshBody(), cookieAuth);
         return this.accept(data as Record<string, unknown>);
       } catch (error) {
         // Unreachable, rate-limited or failing: keep the sign-in for a retry.
@@ -180,9 +205,8 @@ export class AuthService {
   }
 
   async signOut(): Promise<void> {
-    const refresh = readStored();
     try {
-      if (refresh) await this.plain.post('/auth/logout', { refreshToken: refresh });
+      if (readStored()) await this.plain.post('/auth/logout', refreshBody(), cookieAuth);
     } catch {
       // Best effort: the session expires on the server anyway.
     } finally {
@@ -208,8 +232,7 @@ export class AuthService {
 
   private async doRenew(): Promise<boolean> {
     return exclusively(async () => {
-      const refresh = readStored();
-      if (!refresh) {
+      if (!readStored()) {
         if (this.hasSession) {
           this.forget();
           this.onSessionLost?.('Your session has ended. Please sign in again.');
@@ -217,7 +240,7 @@ export class AuthService {
         return false;
       }
       try {
-        const { data } = await this.plain.post('/auth/refresh', { refreshToken: refresh });
+        const { data } = await this.plain.post('/auth/refresh', refreshBody(), cookieAuth);
         this.accept(data as Record<string, unknown>);
         return true;
       } catch (error) {
@@ -233,7 +256,7 @@ export class AuthService {
     this.access = String(json.accessToken);
     this.accessExpires = new Date(String(json.accessTokenExpiresAt)).getTime();
     this.hasRefresh = true;
-    writeStored(String(json.refreshToken));
+    writeStored(true);
     writeAccess({ token: this.access, expires: this.accessExpires, session: String(json.sessionExpiresAt) });
     return {
       staff: staffFromApi(json.staff as Record<string, unknown>),
@@ -245,7 +268,7 @@ export class AuthService {
     this.access = null;
     this.accessExpires = 0;
     this.hasRefresh = false;
-    writeStored(null);
+    writeStored(false);
     writeAccess(null);
   }
 }

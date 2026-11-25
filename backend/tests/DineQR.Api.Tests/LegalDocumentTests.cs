@@ -178,13 +178,13 @@ public class LegalDocumentTests(ApiFactory api) : IAsyncLifetime
     [Fact]
     public async Task A_returning_guest_keeps_their_acceptance_while_the_session_lasts()
     {
-        var first = await api.Anonymous().PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = "DINEQR:TABLE:08" });
+        var first = await api.Anonymous().PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = api.Code(8) });
         var token = (await first.ReadAsync<GuestSessionResponse>()).GuestToken;
         var guest = api.WithToken(token);
         await ApiFactory.AcceptLegalAsync(guest);
 
         // Rescanning the same table keeps the session, and so the acceptance.
-        var rescan = await guest.PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = "DINEQR:TABLE:08" });
+        var rescan = await guest.PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = api.Code(8) });
         var again = api.WithToken((await rescan.ReadAsync<GuestSessionResponse>()).GuestToken);
         Assert.True((await StatusAsync(again)).CanOrder);
         Assert.Equal(HttpStatusCode.Created, (await OrderAsync(again)).StatusCode);

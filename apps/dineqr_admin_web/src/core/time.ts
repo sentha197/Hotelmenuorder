@@ -146,8 +146,17 @@ export const AppFormat = {
   orderNumber: (id: string) => `#${id}`,
   /** `1 item`, `3 items` */
   itemCount: (count: number) => (count === 1 ? '1 item' : `${count} items`),
-  /** `5 min`, `1 h 05 min` */
-  minutes: (value: number) => (value < 60 ? `${value} min` : `${Math.floor(value / 60)} h ${pad2(value % 60)} min`),
+  /** A count with its noun in the right number: `1 order`, `3 orders`, `1 dish`, `2 dishes`. */
+  count: (count: number, singular: string, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`,
+  /** `5 min`, `1 h 05 min`, `2 d 3 h` (a day or more: minutes no longer matter). */
+  minutes: (value: number) => {
+    const v = Math.max(0, Math.floor(value));
+    if (v < 60) return `${v} min`;
+    if (v < 24 * 60) return `${Math.floor(v / 60)} h ${pad2(v % 60)} min`;
+    const days = Math.floor(v / (24 * 60));
+    const hours = Math.floor((v % (24 * 60)) / 60);
+    return hours === 0 ? `${days} d` : `${days} d ${hours} h`;
+  },
 };
 
 /** `UTC+05:30` */

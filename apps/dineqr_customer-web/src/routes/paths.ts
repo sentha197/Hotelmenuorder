@@ -4,8 +4,8 @@ const id = (value: string) => encodeURIComponent(value);
 export const paths = {
   root: '/',
   scan: '/scan',
-  /** The link printed on a table's code (also what the in-app scanner opens). */
-  table: (table: number) => `/t/${table.toString().padStart(2, '0')}`,
+  /** The link printed on a table's code (also what the in-app scanner opens), with its card key. */
+  table: (table: number, key?: string | null) => `/t/${table.toString().padStart(2, '0')}${key ? `?k=${encodeURIComponent(key)}` : ''}`,
   takeaway: '/takeaway',
   home: '/home',
   menu: '/menu',

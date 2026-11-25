@@ -58,6 +58,7 @@ class AdminPage extends StatelessWidget {
     ),
     this.leading,
     this.onRefresh,
+    this.shinyTitle = false,
   });
 
   final String title;
@@ -68,6 +69,9 @@ class AdminPage extends StatelessWidget {
   final EdgeInsets padding;
   final Widget? leading;
   final Future<void> Function()? onRefresh;
+
+  /// Sweeps a band of light across the title, repeating (the dashboard greeting).
+  final bool shinyTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -87,12 +91,21 @@ class AdminPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            title,
-                            style: AppTypography.headline.copyWith(
-                              fontSize: 22,
+                          if (shinyTitle)
+                            ShinyText(
+                              title,
+                              shine: AppColors.warmOrange,
+                              style: AppTypography.headline.copyWith(
+                                fontSize: 22,
+                              ),
+                            )
+                          else
+                            Text(
+                              title,
+                              style: AppTypography.headline.copyWith(
+                                fontSize: 22,
+                              ),
                             ),
-                          ),
                           if (subtitle != null)
                             Text(subtitle!, style: AppTypography.bodySecondary),
                         ],

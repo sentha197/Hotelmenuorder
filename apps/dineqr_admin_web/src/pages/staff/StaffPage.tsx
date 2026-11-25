@@ -49,7 +49,7 @@ export function StaffPage() {
   return (
     <Page
       title="Staff & roles"
-      subtitle={`${staff.filter((s) => s.isActive).length} active accounts`}
+      subtitle={`${AppFormat.count(staff.filter((s) => s.isActive).length, 'active account')}`}
       actions={
         <Button variant="primary" icon={UserPlus} onClick={() => setAdding(true)}>
           Add staff

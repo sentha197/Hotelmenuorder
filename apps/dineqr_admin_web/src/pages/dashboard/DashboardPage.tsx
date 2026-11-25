@@ -60,7 +60,7 @@ export function DashboardPage() {
   let index = 0;
 
   return (
-    <Page eyebrow={`${settings.name} · ${AppFormat.date(now)} · ${formatOffset(settings.utcOffsetMinutes)}`} title={<span className="text-gradient">Hello, {first}</span>} subtitle="Live operations, money in and out, and what needs attention.">
+    <Page eyebrow={`${settings.name} · ${AppFormat.date(now)} · ${formatOffset(settings.utcOffsetMinutes)}`} title={<span className="text-shiny">Hello, {first}</span>} subtitle="Live operations, money in and out, and what needs attention.">
       <FilterChips name="dashboard-period" values={presets} selected={preset} labelOf={(p) => rangePresetLabel[p]} onSelect={setPreset} />
       <MetricGrid>
         {financials && (
@@ -120,7 +120,7 @@ export function DashboardPage() {
           <DailyBarChart
             days={week.daily.map((d) => ({
               label: AppFormat.weekday(d.dayStart),
-              detail: `${AppFormat.weekday(d.dayStart)} ${AppFormat.shortDate(d.dayStart)} · ${d.orders} orders`,
+              detail: `${AppFormat.weekday(d.dayStart)} ${AppFormat.shortDate(d.dayStart)} · ${AppFormat.count(d.orders, 'order')}`,
               billed: d.billed,
               collected: d.collected,
             }))}
@@ -131,7 +131,7 @@ export function DashboardPage() {
       <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <SectionCard
           title="Live orders"
-          subtitle={`${active.length} in progress`}
+          subtitle={`${AppFormat.count(active.length, 'order')} in progress`}
           index={2}
           trailing={
             active.length > 5 ? (

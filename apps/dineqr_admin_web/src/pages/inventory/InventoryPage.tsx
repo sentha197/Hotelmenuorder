@@ -34,7 +34,7 @@ export function InventoryPage() {
   return (
     <Page
       title="Inventory"
-      subtitle={`${items.length} items · ${low} need attention`}
+      subtitle={`${AppFormat.count(items.length, 'item')} · ${low} ${low === 1 ? 'needs' : 'need'} attention`}
       actions={
         <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
           Add item

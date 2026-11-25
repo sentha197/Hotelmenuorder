@@ -54,7 +54,7 @@ export function KitchenPage() {
   }, [orders, now]);
   const laneOrders = (l: Lane) => (l === 'done' ? done.slice(0, 30) : active.filter((o) => inLane(l, o)));
   const overdue = active.filter((o) => Orders.isOverdue(o, now)).length;
-  const subtitle = [`${active.length} active`, ...(overdue > 0 ? [`${overdue} past the estimate`] : []), `${done.length} served recently`].join(' Â· ');
+  const subtitle = [`${active.length} active`, ...(overdue > 0 ? [`${AppFormat.count(overdue, 'order')} past the estimate`] : []), `${done.length} served recently`].join(' Â· ');
 
   return (
     <Page
@@ -177,8 +177,12 @@ function Ticket({ order, lane, now, index }: { order: RestaurantOrder; lane: Lan
           </p>
         </div>
         {overdue && (
-          <span className="rounded-full bg-danger px-2 py-1 text-[11px] font-bold text-white" title={overBy < 1 ? 'Due now' : `Past the preparation estimate by ${overBy} minutes`}>
-            {overBy < 1 ? 'Due now' : `+${overBy} min`}
+          <span
+            className="shrink-0 whitespace-nowrap rounded-full bg-danger px-2 py-1 text-[11px] font-bold text-white"
+            title={overBy < 1 ? 'Due now' : `Overdue: ${AppFormat.minutes(overBy)} past the preparation estimate`}
+            aria-label={overBy < 1 ? 'Due now' : `Overdue by ${AppFormat.minutes(overBy)}`}
+          >
+            {overBy < 1 ? 'Due now' : `Late ${AppFormat.minutes(overBy)}`}
           </span>
         )}
       </header>

@@ -58,11 +58,11 @@ public class WifiRestrictionTests(ApiFactory api) : IAsyncLifetime
         SaveAsync(new NetworkAccessSettingsDto(true, "DineQR Guest", takeaway,
             [.. (networks.Length == 0 ? [Restaurant] : networks).Select(n => new AuthorizedNetworkDto(n, "Router"))]));
 
-    private static Task<HttpResponseMessage> ScanAsync(HttpClient client, string payload = "DINEQR:TABLE:07") =>
-        client.PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = payload });
+    private Task<HttpResponseMessage> ScanAsync(HttpClient client, string? payload = null) =>
+        client.PostJsonAsync("/api/v1/guest/sessions", new { qrPayload = payload ?? api.Code(7) });
 
     /// A guest session started on [address]: its token.
-    private async Task<string> SessionAsync(string address, string payload = "DINEQR:TABLE:07")
+    private async Task<string> SessionAsync(string address, string? payload = null)
     {
         var token = (await (await ScanAsync(api.From(address), payload)).ReadAsync<GuestSessionResponse>()).GuestToken;
         // Accepting the restaurant's documents is not a dine-in action: it
@@ -187,7 +187,7 @@ public class WifiRestrictionTests(ApiFactory api) : IAsyncLifetime
         // A session cannot even be started by naming the restaurant address.
         using var scan = new HttpRequestMessage(HttpMethod.Post, "/api/v1/guest/sessions")
         {
-            Content = JsonContent.Create(new { qrPayload = "DINEQR:TABLE:07" }, options: Json.Options),
+            Content = JsonContent.Create(new { qrPayload = api.Code(7) }, options: Json.Options),
         };
         scan.Headers.Add("X-Forwarded-For", Restaurant);
         await AssertBlockedAsync(await api.From(MobileData).SendAsync(scan));

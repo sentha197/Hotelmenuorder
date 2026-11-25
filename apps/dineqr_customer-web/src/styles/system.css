@@ -2217,3 +2217,41 @@ h3.t-section::before {
   from { opacity: 0.25; }
   to { opacity: 1; }
 }
+
+/* Shiny text (same as the admin greeting): the text gradient with a band of
+   light sweeping across it, repeating forever. On MaskedText each word is its
+   own box, so each word shines in turn and the band reads as one sweep. */
+.text-shiny,
+.text-shiny .masked > span {
+  --shine: #ffc46b;
+  background:
+    linear-gradient(115deg, transparent 0%, transparent 38%, var(--shine) 50%, transparent 62%, transparent 100%) 150% 0 / 250% 100% no-repeat,
+    linear-gradient(var(--text), var(--text));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.text-shiny:not(:has(.masked)) {
+  animation: shine 3.2s cubic-bezier(0.45, 0, 0.25, 1) 0.4s infinite;
+}
+.text-shiny .masked > span {
+  /* Each word is its own box: the band crosses each word in turn. */
+  background-size: 250% 100%, 100% 100%;
+  animation:
+    rise-in var(--m-enter) calc(var(--d0, 0s) + var(--i, 0) * 70ms) var(--ease-out) both,
+    shine 3.2s cubic-bezier(0.45, 0, 0.25, 1) calc(0.9s + var(--i, 0) * 110ms) infinite;
+}
+:root[data-theme='light'] .text-shiny,
+:root[data-theme='light'] .text-shiny .masked > span {
+  --shine: rgb(255 190 120);
+}
+
+@keyframes shine {
+  0% {
+    background-position: 150% 0, 0 0;
+  }
+  70%,
+  100% {
+    background-position: -60% 0, 0 0;
+  }
+}

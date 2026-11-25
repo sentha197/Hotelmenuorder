@@ -126,7 +126,7 @@ export class FakeApi {
         if (!this.takeaway) throw new Problem(409, 'takeawayUnavailable', 'Takeaway orders are not being taken right now. Please ask a staff member.');
         table = 0;
       } else {
-        const match = /^DINEQR:TABLE:(\d{1,3})$/i.exec(payload);
+        const match = /^DINEQR:TABLE:(\d{1,3})(?::[0-9a-f]{1,64})?$/i.exec(payload);
         if (!match) throw new Problem(400, 'unrecognized', 'This is not a DineQR code.');
         table = Number(match[1]);
         const found = this.tables.find((t) => t.number === table);

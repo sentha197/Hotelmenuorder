@@ -80,6 +80,54 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
   ];
   bool _saving = false;
 
+  /// Problems with the required fields, shown under each field at once
+  /// (not only the first): name, category, price and prep time.
+  Map<String, String> _errors = const {};
+
+  Map<String, String> _fieldErrors() {
+    final errors = <String, String>{};
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      errors['name'] = 'Enter the dish name.';
+    } else if (name.length < 2) {
+      errors['name'] = 'Dish name must be 2 to 40 characters.';
+    } else if (_catalog.allItems.any(
+      (o) =>
+          o.id != _original?.id &&
+          !o.isArchived &&
+          o.name.trim().toLowerCase() == name.toLowerCase(),
+    )) {
+      errors['name'] = 'Another dish is already called "$name".';
+    }
+    if (_catalog.categoryById(_categoryId) == null) {
+      errors['category'] = 'Choose a category.';
+    }
+    final price = SettingsController.parseRupees(_price.text);
+    if (_price.text.trim().isEmpty) {
+      errors['price'] = 'Enter a price.';
+    } else if (price == null) {
+      errors['price'] = 'Enter a price, e.g. 180 or 180.50.';
+    } else if (price.paise < 100 || price.paise > 10000000) {
+      errors['price'] =
+          'Price must be between '
+          '${CurrencyFormatter.format(const Money.rupees(1))} and '
+          '${CurrencyFormatter.format(const Money.rupees(100000))}.';
+    }
+    final prep = int.tryParse(_prep.text.trim());
+    if (_prep.text.trim().isEmpty) {
+      errors['prep'] = 'Enter the preparation time.';
+    } else if (prep == null || prep < 1 || prep > 180) {
+      errors['prep'] = 'Preparation time must be 1 to 180 minutes.';
+    }
+    return errors;
+  }
+
+  void _clearError(String field) {
+    if (_errors.containsKey(field)) {
+      setState(() => _errors = {..._errors}..remove(field));
+    }
+  }
+
   static String _plain(Money m) => m.paise % 100 == 0
       ? '${m.paise ~/ 100}'
       : (m.paise / 100).toStringAsFixed(2);
@@ -181,6 +229,18 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
+    final errors = _fieldErrors();
+    setState(() => _errors = errors);
+    if (errors.isNotEmpty) {
+      showAppSnackBar(
+        context,
+        errors.length == 1
+            ? errors.values.first
+            : 'Fill in the ${errors.length} highlighted fields.',
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
     setState(() => _saving = true);
     final ok = await runAdminAction(
       context,
@@ -264,7 +324,11 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
                           controller: _name,
                           maxLength: 40,
                           textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(labelText: 'Name'),
+                          onChanged: (_) => _clearError('name'),
+                          decoration: InputDecoration(
+                            labelText: 'Name *',
+                            errorText: _errors['name'],
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         DropdownButtonFormField<String>(
@@ -272,8 +336,9 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
                               categories.any((c) => c.id == _categoryId)
                               ? _categoryId
                               : null,
-                          decoration: const InputDecoration(
-                            labelText: 'Category',
+                          decoration: InputDecoration(
+                            labelText: 'Category *',
+                            errorText: _errors['category'],
                           ),
                           items: [
                             for (final c in categories)
@@ -284,9 +349,10 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
                                 ),
                               ),
                           ],
-                          onChanged: (value) => setState(
-                            () => _categoryId = value ?? _categoryId,
-                          ),
+                          onChanged: (value) => setState(() {
+                            _categoryId = value ?? _categoryId;
+                            _errors = {..._errors}..remove('category');
+                          }),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Row(
@@ -298,9 +364,12 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
                                     const TextInputType.numberWithOptions(
                                       decimal: true,
                                     ),
+                                onChanged: (_) => _clearError('price'),
                                 decoration: InputDecoration(
-                                  labelText: 'Price',
+                                  labelText: 'Price *',
                                   prefixText: '${CurrencyFormatter.symbol} ',
+                                  errorText: _errors['price'],
+                                  errorMaxLines: 3,
                                 ),
                               ),
                             ),
@@ -309,9 +378,12 @@ class _DishEditorScreenState extends State<DishEditorScreen> {
                               child: TextField(
                                 controller: _prep,
                                 keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Prep time',
+                                onChanged: (_) => _clearError('prep'),
+                                decoration: InputDecoration(
+                                  labelText: 'Prep time *',
                                   suffixText: 'min',
+                                  errorText: _errors['prep'],
+                                  errorMaxLines: 3,
                                 ),
                               ),
                             ),

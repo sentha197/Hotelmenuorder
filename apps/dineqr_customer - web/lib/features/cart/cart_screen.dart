@@ -290,23 +290,16 @@ class _CartLineTileState extends State<_CartLineTile>
     if (_removing) return;
     _removing = true;
     final cart = context.read<CartController>();
-    final messenger = ScaffoldMessenger.of(context);
     HapticFeedback.lightImpact();
     if (!Motion.reduced(context)) await _exit.forward();
     final removed = cart.remove(widget.line.id);
-    if (removed == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          persist: false,
-          content: Text('${removed.line.item.name} removed from cart'),
-          action: SnackBarAction(
-            label: 'UNDO',
-            onPressed: () => cart.restore(removed),
-          ),
-        ),
-      );
+    if (removed == null || !mounted) return;
+    showAppSnackBar(
+      context,
+      '${removed.line.item.name} removed from cart',
+      actionLabel: 'UNDO',
+      onAction: () => cart.restore(removed),
+    );
   }
 
   @override

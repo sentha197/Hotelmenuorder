@@ -143,10 +143,8 @@ class CustomerDependencies {
           'orders': inSession(services.orders.load),
           'menu': services.catalog.refresh,
           // Also sent when staff publish or withdraw a document version.
-          'settings': () => Future.wait([
-            services.settings.load(),
-            legal.documentsChanged(),
-          ]),
+          'settings': () =>
+              Future.wait([services.settings.load(), legal.documentsChanged()]),
           'tables': services.settings.load,
         },
       );
@@ -169,8 +167,10 @@ class CustomerDependencies {
       hasServerSession: guest == null ? null : () => guest.isActive,
       onStart: backend == null
           ? null
-          : (table) async {
-              await guest!.start(TableQrParser.payloadFor(table));
+          : (table, cardKey) async {
+              await guest!.start(
+                TableQrParser.payloadFor(table, cardKey: cardKey),
+              );
               starting = table;
               unawaited(backend.realtime.start());
               await _loadGuestRecords(services);

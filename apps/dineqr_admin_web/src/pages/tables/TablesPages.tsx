@@ -54,7 +54,7 @@ export function TablesPage() {
   return (
     <Page
       title="Tables & QR codes"
-      subtitle={`${tables.length} tables · ${counts.occupied} occupied`}
+      subtitle={`${AppFormat.count(tables.length, 'table')} · ${counts.occupied} occupied`}
       actions={
         canEdit && (
           <>
@@ -94,7 +94,7 @@ export function TablesPage() {
                 transition={{ delay: Math.min(i, 24) * 0.015 }}
                 whileHover={{ y: -3 }}
                 onClick={() => setSelected(t.number)}
-                aria-label={`Table ${t.number}, ${tableStates[state].label}, ${t.seats} seats`}
+                aria-label={`Table ${t.number}, ${tableStates[state].label}, ${AppFormat.count(t.seats, 'seat')}`}
                 style={toneStyle(tableStates[state].tone)}
                 className={cn('panel flex flex-col gap-2 p-4 text-left', state === 'inactive' && 'opacity-60')}
               >
@@ -103,9 +103,9 @@ export function TablesPage() {
                   <QrIcon size={18} className="text-faint" aria-hidden />
                 </div>
                 <span className="text-[12px] text-muted">
-                  {t.seats} seats{t.area ? ` · ${t.area}` : ''}
+                  {AppFormat.count(t.seats, 'seat')}{t.area ? ` · ${t.area}` : ''}
                 </span>
-                <span className="tone w-fit rounded-full px-2.5 py-1 text-[11px] font-bold">{state === 'occupied' && count > 1 ? `${tableStates[state].label} · ${count} orders` : tableStates[state].label}</span>
+                <span className="tone w-fit rounded-full px-2.5 py-1 text-[11px] font-bold">{state === 'occupied' && count > 1 ? `${tableStates[state].label} · ${AppFormat.count(count, 'order')}` : tableStates[state].label}</span>
               </motion.button>
             );
           })}
@@ -166,10 +166,10 @@ function TableSheet({ number, tables, onClose, onEdit, hasOpenOrders }: { number
     if (done) onClose();
   };
   return (
-    <Dialog open={number != null && table != null} onClose={onClose} title={table ? `Table ${AppFormat.table(table.number)}` : ''} description={table ? `${table.seats} seats${table.area ? ` · ${table.area}` : ''}${table.isActive ? '' : ' · inactive'}` : undefined}>
+    <Dialog open={number != null && table != null} onClose={onClose} title={table ? `Table ${AppFormat.table(table.number)}` : ''} description={table ? `${AppFormat.count(table.seats, 'seat')}${table.area ? ` · ${table.area}` : ''}${table.isActive ? '' : ' · inactive'}` : undefined}>
       {table && (
         <div className="flex flex-col items-center gap-4 pb-4">
-          <QrCode payload={codeFor(table.number, webBase)} size={210} label={`QR code for table ${table.number}`} logo />
+          <QrCode payload={codeFor(table.number, webBase, table.qrKey)} size={210} label={`QR code for table ${table.number}`} logo />
           {!table.isActive && <Notice tone="warning">Guests scanning this code are told the table is not taking orders.</Notice>}
           <div className="flex w-full flex-wrap justify-center gap-2">
             <Button icon={Printer} onClick={() => navigate(`/tables/print?table=${table.number}`)}>
@@ -288,7 +288,7 @@ export function QrSheetPage() {
               <Lockup height={30} trim onLight />
               <p className="mt-1 text-[11px] text-[#6b5a5d]">{settings.name}</p>
               <div className="mt-3">
-                <QrCode payload={codeFor(n, webBase)} size={170} label={`QR code for ${Tables.label(n)}`} logo />
+                <QrCode payload={codeFor(n, webBase, tables.find((t) => t.number === n)?.qrKey)} size={170} label={`QR code for ${Tables.label(n)}`} logo />
               </div>
               <p className="mt-3 text-[20px] font-bold">{Tables.label(n)}</p>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#b5121b]">Scan • Order • Enjoy</p>

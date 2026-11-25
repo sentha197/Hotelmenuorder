@@ -462,8 +462,10 @@ class _OffersStrip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader(title: 'Offers for You'),
+        // Tall enough for two lines of benefit and two of terms: a coupon
+        // is never cut off mid-word.
         SizedBox(
-          height: 86,
+          height: 128,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(
@@ -519,7 +521,7 @@ class _OfferTicket extends StatelessWidget {
         scale: 0.97,
         child: AnimatedContainer(
           duration: Motion.of(context, Motion.medium),
-          width: 272,
+          width: 288,
           decoration: BoxDecoration(
             color: applied ? AppColors.successSoft : AppColors.card,
             borderRadius: radius,
@@ -559,11 +561,14 @@ class _OfferTicket extends StatelessWidget {
                           if (offer.maxDiscount case final cap?)
                             'up to ${CurrencyFormatter.format(cap)}',
                         ].join(' '),
-                        style: AppTypography.cardTitle.copyWith(fontSize: 14),
-                        maxLines: 1,
+                        style: AppTypography.cardTitle.copyWith(
+                          fontSize: 15,
+                          height: 1.25,
+                        ),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         [
                           if (!offer.minSubtotal.isZero)
@@ -572,18 +577,23 @@ class _OfferTicket extends StatelessWidget {
                             'Till ${AppFormat.shortDay(end)}',
                           if (offer.title.isNotEmpty) offer.title,
                         ].join(' · '),
-                        style: AppTypography.caption,
-                        maxLines: 1,
+                        style: AppTypography.caption.copyWith(
+                          fontSize: 12.5,
+                          height: 1.3,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
                         applied ? 'APPLIED · ${offer.code}' : offer.code,
                         style: AppTypography.overline.copyWith(
                           color: applied
                               ? AppColors.success
                               : AppColors.primary,
-                          fontSize: 10,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -804,7 +814,7 @@ class _HomeHeader extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               _GreetingLine(utcOffsetMinutes: utcOffsetMinutes),
-              Text(
+              ShinyText(
                 'What are you craving today?',
                 style: AppTypography.screenTitle.copyWith(
                   color: Colors.white,

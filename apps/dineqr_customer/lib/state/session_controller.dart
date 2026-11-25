@@ -22,8 +22,21 @@ class SessionController extends ChangeNotifier {
   final DateTime Function() _clock;
 
   /// Backend mode: obtains the server's guest session for a table before it
-  /// is used. Throws [ApiException] when the server refuses the table.
-  final Future<void> Function(int table)? _onStart;
+  /// is used, with the key printed on the scanned card (the server needs it
+  /// for a new table session). Throws [ApiException] when the server
+  /// refuses the table.
+  final Future<void> Function(int table, String? cardKey)? _onStart;
+
+  /// The card key of the code just scanned, for [startSession].
+  int? _scannedTable;
+  String? _scannedKey;
+
+  /// Remembers [cardKey] from the scanned code of [table] until the guest
+  /// confirms that table on the welcome screen.
+  void noteScannedCode(int table, String? cardKey) {
+    _scannedTable = table;
+    _scannedKey = cardKey;
+  }
 
   /// Backend mode: whether the server session is still valid.
   final bool Function()? _hasServerSession;
@@ -58,7 +71,8 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> startSession(int tableNumber) async {
-    await _onStart?.call(tableNumber);
+    final cardKey = _scannedTable == tableNumber ? _scannedKey : null;
+    await _onStart?.call(tableNumber, cardKey);
     _tableNumber = tableNumber;
     _since = _clock();
     notifyListeners();

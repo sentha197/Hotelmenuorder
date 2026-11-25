@@ -23,10 +23,14 @@ export function dismissToast(id: number) {
   emit();
 }
 
-/** Shows a short message (showAppSnackBar), newest at the bottom; three at most. */
+/**
+ * Shows a short message (showAppSnackBar); three at most, newest first.
+ * Toasts appear at the top, under the header: at the bottom they covered the
+ * buttons they report on (a form's Save, the mobile tab bar).
+ */
 export function toast(message: string, kind: ToastKind = 'info', action?: ToastItem['action']) {
   const id = nextId++;
-  items = [...items.slice(-2), { id, kind, message, action }];
+  items = [{ id, kind, message, action }, ...items.slice(0, 2)];
   emit();
   setTimeout(() => dismissToast(id), action ? 7000 : kind === 'error' ? 6000 : 4000);
   return id;
@@ -44,7 +48,7 @@ export function Toaster() {
     () => items,
   );
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6 md:items-end md:px-6" aria-live="polite" role="status">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(72px+env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4 md:px-6" aria-live="polite" role="status" data-testid="toasts">
       <AnimatePresence initial={false}>
         {shown.map((t) => {
           const Icon = icons[t.kind];
@@ -52,9 +56,9 @@ export function Toaster() {
             <motion.div
               key={t.id}
               layout
-              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              initial={{ opacity: 0, y: -16, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
               transition={{ type: 'spring', stiffness: 460, damping: 34 }}
               className="panel-solid pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3"
             >

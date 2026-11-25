@@ -265,7 +265,7 @@ public class GeofenceTests(ApiFactory api) : IAsyncLifetime
         await ConfigureAsync(true, 20);
 
         var session = await (await api.From(Restaurant).PostJsonAsync("/api/v1/guest/sessions",
-            new { qrPayload = "DINEQR:TABLE:07" })).ReadAsync<GuestSessionResponse>();
+            new { qrPayload = api.Code(7) })).ReadAsync<GuestSessionResponse>();
         var onWifi = api.From(Restaurant, session.GuestToken);
         await ApiFactory.AcceptLegalAsync(onWifi);
         var offWifi = api.From(MobileData, session.GuestToken);

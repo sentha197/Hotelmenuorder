@@ -81,7 +81,7 @@ function HomeHeader({ query, onQuery }: { query: string; onQuery: (value: string
           {restaurant}
         </Eyebrow>
         <p className="home-hero__greeting">{greeting}!</p>
-        <h1 className="home-hero__title">
+        <h1 className="home-hero__title text-shiny">
           <MaskedText delay={0.1}>What are you craving today?</MaskedText>
         </h1>
         <div className="input-wrap home__search">
@@ -317,10 +317,10 @@ function OffersStrip({ offers }: { offers: DiscountOffer[] }) {
               >
                 <span className="offer-ticket__stub">{isApplied ? <Check size={iconSize.lg} /> : <Tag size={iconSize.lg} />}</span>
                 <span className="offer-ticket__body">
-                  <span className="t-card-title ellipsis">
+                  <span className="offer-ticket__benefit">
                     {[offer.benefit, ...(offer.maxDiscount != null ? [`up to ${Currency.format(offer.maxDiscount)}`] : [])].join(' ')}
                   </span>
-                  <span className="t-caption ellipsis">
+                  <span className="offer-ticket__terms">
                     {[...(offer.minSubtotal ? [`Above ${Currency.format(offer.minSubtotal)}`] : []), ...(offer.title ? [offer.title] : [])].join(' · ')}
                   </span>
                   <span className="offer-ticket__code">{isApplied ? `APPLIED · ${offer.code}` : offer.code}</span>

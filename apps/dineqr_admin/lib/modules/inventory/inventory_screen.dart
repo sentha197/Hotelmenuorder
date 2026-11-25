@@ -96,7 +96,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return AdminPage(
       title: 'Inventory',
       subtitle:
-          '${inventory.items.length} items · ${inventory.lowStock.length} need attention',
+          '${AppFormat.itemCount(inventory.items.length)} · '
+          '${inventory.lowStock.length} '
+          '${inventory.lowStock.length == 1 ? 'needs' : 'need'} attention',
       actions: [
         PrimaryButton(
           label: 'Add item',

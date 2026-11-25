@@ -231,7 +231,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         detail:
                             '${AppFormat.weekday(d.dayStart)} '
                             '${AppFormat.shortDate(d.dayStart)} · '
-                            '${d.orders} orders',
+                            '${AppFormat.count(d.orders, 'order')}',
                         billed: d.billed,
                         collected: d.collected,
                       ),
@@ -342,7 +342,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   for (final c in report.categories)
                     RankedValue(
                       label: c.name,
-                      detail: '${c.quantity} items',
+                      detail: AppFormat.itemCount(c.quantity),
                       value: financials ? c.revenue.paise : c.quantity,
                       amountLabel: financials
                           ? money(c.revenue)
@@ -394,7 +394,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           for (final t in report.taxLines) ...[
                             _Line(t.label, money(t.tax), strong: true),
                             _Line(
-                              'Taxable amount (${t.bills} bills)',
+                              'Taxable amount (${AppFormat.count(t.bills, 'bill')})',
                               money(t.taxable),
                             ),
                           ],
@@ -446,7 +446,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       label: OrderTables.label(t.table),
                       detail: financials ? money(t.billed) : '',
                       value: t.orders,
-                      amountLabel: '${t.orders} orders',
+                      amountLabel: AppFormat.count(t.orders, 'order'),
                     ),
                 ],
               ),

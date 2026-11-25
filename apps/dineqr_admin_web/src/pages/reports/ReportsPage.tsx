@@ -140,7 +140,7 @@ export function ReportsPage() {
               <DailyBarChart
                 days={report.daily.map((d) => ({
                   label: report.daily.length <= 7 ? AppFormat.weekday(d.dayStart) : AppFormat.dayOfMonth(d.dayStart),
-                  detail: `${AppFormat.weekday(d.dayStart)} ${AppFormat.shortDate(d.dayStart)} · ${d.orders} orders`,
+                  detail: `${AppFormat.weekday(d.dayStart)} ${AppFormat.shortDate(d.dayStart)} · ${AppFormat.count(d.orders, 'order')}`,
                   billed: d.billed,
                   collected: d.collected,
                 }))}
@@ -208,7 +208,7 @@ export function ReportsPage() {
                     report.taxLines.map((t) => (
                       <div key={t.label} className="mb-2">
                         <Line label={t.label} value={money(t.tax)} strong />
-                        <Line label={`Taxable amount (${t.bills} bills)`} value={money(t.taxable)} />
+                        <Line label={`Taxable amount (${AppFormat.count(t.bills, 'bill')})`} value={money(t.taxable)} />
                       </div>
                     ))
                   )}
@@ -245,7 +245,7 @@ export function ReportsPage() {
 
           {report.tables.length >= 2 && (
             <SectionCard title="Table utilisation" subtitle="Orders per table" index={9}>
-              <RankedBars maxRows={6} values={report.tables.map((t) => ({ label: Tables.label(t.table), detail: financials ? money(t.billed) : '', value: t.orders, amountLabel: `${t.orders} orders` }))} />
+              <RankedBars maxRows={6} values={report.tables.map((t) => ({ label: Tables.label(t.table), detail: financials ? money(t.billed) : '', value: t.orders, amountLabel: AppFormat.count(t.orders, 'order') }))} />
             </SectionCard>
           )}
         </>

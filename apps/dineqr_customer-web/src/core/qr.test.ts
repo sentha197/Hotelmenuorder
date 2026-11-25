@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkFor, parseTableQr, payloadFor, routeFromPath, toPayload, type QrContext } from './qr';
+import { keyOf, linkFor, parseTableQr, payloadFor, routeFromPath, toPayload, type QrContext } from './qr';
 
 const site = 'https://order.example.com';
 const ctx: QrContext = { allowedOrigins: [site] };
@@ -93,5 +93,25 @@ describe('web links (what Google Lens and phone cameras open)', () => {
     for (const table of [1, 5, 12, 30]) expect(tableOf(linkFor(table, site))).toBe(table);
     expect(linkFor(0, site)).toBe(`${site}/takeaway`);
     expect(toPayload(linkFor(7, site), ctx)).toEqual({ payload: 'DINEQR:TABLE:7' });
+  });
+});
+
+describe('printed card keys (proof the guest scanned the table, TC-142)', () => {
+  const key = '0123456789abcdef';
+  it('keeps the key from a payload and from a link', () => {
+    expect(keyOf(parseTableQr(`DINEQR:TABLE:05:${key}`, ctx))).toBe(key);
+    expect(tableOf(`DINEQR:TABLE:05:${key}`)).toBe(5);
+    expect(toPayload(`${site}/t/05?k=${key}`, ctx)).toEqual({ payload: `DINEQR:TABLE:5:${key}` });
+    expect(keyOf(parseTableQr(`${site}/t/05?k=${key}`, ctx))).toBe(key);
+    expect(keyOf(parseTableQr('DINEQR:TABLE:05', ctx))).toBeUndefined();
+  });
+  it('sends it back to the server and prints it in links', () => {
+    expect(payloadFor(5, key)).toBe(`DINEQR:TABLE:05:${key}`);
+    expect(payloadFor(0, key)).toBe('DINEQR:TAKEAWAY');
+    expect(linkFor(5, site, '/', key)).toBe(`${site}/t/05?k=${key}`);
+  });
+  it('ignores a key that is not one', () => {
+    expect(toPayload(`${site}/t/05?k=<script>`, ctx)).toEqual({ payload: 'DINEQR:TABLE:5' });
+    expect(errorOf('DINEQR:TABLE:05:not-hex')).toBe('unrecognized');
   });
 });

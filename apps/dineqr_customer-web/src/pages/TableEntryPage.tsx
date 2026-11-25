@@ -1,13 +1,13 @@
 import { ArrowRight, BookOpen, CircleAlert, ConciergeBell, Hand, QrCode as QrIcon, RefreshCw, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
 import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Lockup, Wordmark } from '../components/brand';
 import { LegalLinks } from '../components/legal';
 import { Button, Confetti, FadeIn, QrLoader } from '../components/ui';
 import { allowedQrOrigins, basePath } from '../config';
 import { OrderTables, TAKEAWAY_TABLE } from '../core/orders';
-import { parseTableQr, payloadFor, qrErrorMessage, tableOf, type QrError } from '../core/qr';
+import { keyOf, parseTableQr, payloadFor, qrErrorMessage, tableOf, type QrError } from '../core/qr';
 import { AppFormat } from '../core/time';
 import { paths } from '../routes/paths';
 import { ApiException } from '../services/api';
@@ -29,6 +29,8 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
   useStore(settings);
   useStore(session);
   const params = useParams();
+  // The card key printed with the table's link (`/t/05?k=<key>`).
+  const [search] = useSearchParams();
   const [slow, setSlow] = useState(false);
 
   const raw = takeaway ? null : (params.table ?? '');
@@ -45,7 +47,7 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
   if (settings.state === 'error') return <EntryOffline onRetry={() => settings.load().catch(() => undefined)} />;
   if (settings.state !== 'ready') return <EntryLoading slow={slow} takeaway={takeaway} />;
 
-  const result = parseTableQr(payloadFor(table), {
+  const result = parseTableQr(payloadFor(table, search.get('k')), {
     allowedOrigins: allowedQrOrigins(),
     basePath,
     tableExists: settings.isKnownTable,
@@ -56,7 +58,7 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
   const resolved = tableOf(result)!;
   // Already ordering here (a refresh, or the code scanned again).
   if (session.canOrder && session.tableNumber === resolved) return <Navigate to={paths.home} replace />;
-  return <Welcome table={resolved} seats={settings.seatsAt(resolved)} restaurant={settings.settings.name} />;
+  return <Welcome table={resolved} cardKey={keyOf(result)} seats={settings.seatsAt(resolved)} restaurant={settings.settings.name} />;
 }
 
 function EntryLoading({ slow, takeaway }: { slow: boolean; takeaway: boolean }) {
@@ -123,7 +125,7 @@ function EntryProblem({ error }: { error: QrError }) {
 }
 
 /** "Welcome to DineQR · Table 05 · 4 seats": the guest confirms where they are ordering. */
-function Welcome({ table, seats, restaurant }: { table: number; seats: number | null; restaurant: string }) {
+function Welcome({ table, cardKey, seats, restaurant }: { table: number; cardKey?: string; seats: number | null; restaurant: string }) {
   const { session, toasts } = useApp();
   const navigate = useNavigate();
   const reduced = useReducedMotion();
@@ -134,8 +136,8 @@ function Welcome({ table, seats, restaurant }: { table: number; seats: number | 
     if (starting) return;
     setStarting(true);
     try {
-      // The server checks the table again and issues the guest session.
-      await session.startSession(table);
+      // The server checks the table (and its card key) and issues the guest session.
+      await session.startSession(table, cardKey);
       navigate(paths.home, { replace: true });
     } catch (error) {
       setStarting(false);

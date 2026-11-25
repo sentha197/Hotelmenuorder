@@ -37,7 +37,9 @@ class TablesScreen extends StatelessWidget {
               const RestaurantTable(number: OrderTables.takeaway),
           ],
           restaurantName: settings.settings.name,
-          payloadFor: TableQrParser.codeFor,
+          // Each card with its key, so guests who scan it can order.
+          payloadFor: (n) =>
+              TableQrParser.codeFor(n, cardKey: settings.table(n)?.qrKey),
           logoPng: await BrandAssets.logoPng(),
         );
         await FileExport.printPdf(bytes, 'DineQR table QR codes');
@@ -87,7 +89,7 @@ class TablesScreen extends StatelessWidget {
     return AdminPage(
       title: 'Tables & QR codes',
       subtitle:
-          '${tables.length} tables · ${counts[TableState.occupied]} occupied',
+          '${AppFormat.count(tables.length, 'table')} · ${counts[TableState.occupied]} occupied',
       actions: [
         if (canEdit) ...[
           IconButton.outlined(
@@ -302,7 +304,7 @@ class _TableTile extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel:
-          'Table ${table.number}, ${state.label}, ${table.seats} seats',
+          'Table ${table.number}, ${state.label}, ${AppFormat.count(table.seats, 'seat')}',
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
@@ -332,7 +334,7 @@ class _TableTile extends StatelessWidget {
               ],
             ),
             Text(
-              '${table.seats} seats${table.area.isEmpty ? '' : ' · ${table.area}'}',
+              '${AppFormat.count(table.seats, 'seat')}${table.area.isEmpty ? '' : ' · ${table.area}'}',
               style: AppTypography.caption,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -344,7 +346,7 @@ class _TableTile extends StatelessWidget {
               ),
               child: Text(
                 state == TableState.occupied && openOrders > 1
-                    ? '${state.label} · $openOrders orders'
+                    ? '${state.label} · ${AppFormat.count(openOrders, 'order')}'
                     : state.label,
                 style: AppTypography.caption.copyWith(
                   color: state.color,
@@ -374,7 +376,7 @@ class _TableSheet extends StatelessWidget {
     final table = settings.table(number);
     if (table == null) return const SizedBox(height: 120);
     final canEdit = admin.can(Permission.manageTables);
-    final payload = TableQrParser.codeFor(number);
+    final payload = TableQrParser.codeFor(number, cardKey: table.qrKey);
     final open = orders.activeForTable(number);
     final unpaid = billing.invoices
         .where((i) => i.tableNumber == number && !i.outstanding.isZero)
@@ -393,7 +395,7 @@ class _TableSheet extends StatelessWidget {
             style: AppTypography.headline.copyWith(fontSize: 22),
           ),
           Text(
-            '${table.seats} seats${table.area.isEmpty ? '' : ' · ${table.area}'}'
+            '${AppFormat.count(table.seats, 'seat')}${table.area.isEmpty ? '' : ' · ${table.area}'}'
             '${table.isActive ? '' : ' · inactive'}',
             style: AppTypography.bodySecondary,
           ),
@@ -451,7 +453,8 @@ class _TableSheet extends StatelessWidget {
                   final bytes = await TableQrPdf.build(
                     [table],
                     restaurantName: settings.settings.name,
-                    payloadFor: TableQrParser.codeFor,
+                    payloadFor: (n) =>
+                        TableQrParser.codeFor(n, cardKey: table.qrKey),
                     logoPng: await BrandAssets.logoPng(),
                   );
                   await FileExport.printPdf(bytes, 'Table $number QR');
@@ -466,7 +469,8 @@ class _TableSheet extends StatelessWidget {
                   final bytes = await TableQrPdf.build(
                     [table],
                     restaurantName: settings.settings.name,
-                    payloadFor: TableQrParser.codeFor,
+                    payloadFor: (n) =>
+                        TableQrParser.codeFor(n, cardKey: table.qrKey),
                     logoPng: await BrandAssets.logoPng(),
                   );
                   await FileExport.sharePdf(
