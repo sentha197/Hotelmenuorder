@@ -44,6 +44,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
   );
 
   bool _handled = false;
+  bool _connecting = false;
   int? _detectedTable;
   String? _error;
   int _errorCount = 0;
@@ -97,6 +98,8 @@ class _QrScannerScreenState extends State<QrScannerScreen>
   Future<void> _handlePayload(String? raw) async {
     if (_handled) return;
     final settings = context.read<SettingsController>();
+    if (!settings.hasSettings && !await _connect()) return;
+    if (!mounted) return;
     final result = TableQrParser.parse(
       raw,
       tableExists: settings.isKnownTable,
@@ -125,6 +128,36 @@ class _QrScannerScreenState extends State<QrScannerScreen>
         _lastInvalidAt = now;
         HapticFeedback.heavyImpact();
         _showError(error.message);
+    }
+  }
+
+  /// On a first visit the restaurant's tables may still be on their way
+  /// (the app does not wait for them to open the scanner). A code scanned
+  /// meanwhile waits for them, saying so, rather than being judged against
+  /// none. Returns whether they arrived.
+  Future<bool> _connect() async {
+    _handled = true;
+    _errorTimer?.cancel();
+    setState(() {
+      _connecting = true;
+      _error = null;
+    });
+    try {
+      await context.read<CustomerDependencies>().ensureSettings();
+      return true;
+    } on Object catch (error) {
+      if (mounted) {
+        HapticFeedback.heavyImpact();
+        _showError(
+          error is ApiException
+              ? error.message
+              : "Can't reach the restaurant right now. Please try again.",
+        );
+      }
+      return false;
+    } finally {
+      _handled = false;
+      if (mounted) setState(() => _connecting = false);
     }
   }
 
@@ -369,6 +402,15 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                               actionLabel: 'Try again',
                               onAction: () => setState(() => _error = null),
                             ),
+                          )
+                        : _connecting
+                        ? const _Notice(
+                            key: ValueKey('connecting'),
+                            icon: Icons.cloud_sync_outlined,
+                            color: Colors.white,
+                            message:
+                                'Connecting to the restaurant… This can take '
+                                'up to a minute.',
                           )
                         : issue != null && _detectedTable == null
                         ? _Notice(

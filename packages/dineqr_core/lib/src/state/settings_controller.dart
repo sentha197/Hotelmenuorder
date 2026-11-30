@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/discount_offer.dart';
@@ -6,6 +8,7 @@ import '../models/pricing.dart';
 import '../models/restaurant_settings.dart';
 import '../models/staff.dart';
 import '../repositories/settings_repository.dart';
+import '../storage/snapshot_cache.dart';
 import '../utils/currency.dart';
 import '../utils/restaurant_time.dart';
 import 'access.dart';
@@ -22,14 +25,23 @@ class ValidationException implements Exception {
 
 /// Restaurant settings, offers and tables.
 class SettingsController extends ChangeNotifier {
-  SettingsController(this._repository, this._guard, this._audit);
+  /// [cache], when given, keeps a copy of each successful [load] for
+  /// [restoreCached] on the next start (the customer app).
+  SettingsController(
+    this._repository,
+    this._guard,
+    this._audit, {
+    this._cache,
+  });
 
   final SettingsRepository _repository;
   final AccessGuard _guard;
   final AuditLog? _audit;
+  final SnapshotCache? _cache;
 
   RestaurantSettings _settings = const RestaurantSettings();
   List<RestaurantTable> _tables = const [];
+  DataSource _source = DataSource.none;
 
   RestaurantSettings get settings => _settings;
 
@@ -37,6 +49,14 @@ class SettingsController extends ChangeNotifier {
 
   /// Tables sorted by number.
   List<RestaurantTable> get tables => _tables;
+
+  /// Where [settings] and [tables] came from. Until something is loaded
+  /// ([DataSource.none]) they are placeholders, not the restaurant's.
+  DataSource get source => _source;
+
+  /// Whether [settings] and [tables] are the restaurant's (from the server,
+  /// or its copy from an earlier start).
+  bool get hasSettings => _source != DataSource.none;
 
   Future<void> load() async {
     // Independent reads, side by side; a failure surfaces as it was thrown.
@@ -46,9 +66,68 @@ class SettingsController extends ChangeNotifier {
     _settings = await settingsRead;
     _tables = [...await tablesRead]
       ..sort((a, b) => a.number.compareTo(b.number));
+    _source = DataSource.fresh;
     _applyGlobals(_settings);
     notifyListeners();
+    final cache = _cache;
+    if (cache != null) {
+      unawaited(
+        cache.write({
+          'settings': _settings.toJson(),
+          'tables': [for (final t in _tables) t.toJson()],
+        }),
+      );
+    }
   }
+
+  /// Shows the restaurant's settings and tables as last read from the
+  /// server, when a usable copy is kept, until [load] brings the current
+  /// ones. Returns whether it did. Never replaces loaded data.
+  bool restoreCached() {
+    final cache = _cache;
+    if (cache == null || _source != DataSource.none) return false;
+    final entry = cache.read();
+    if (entry == null) return false;
+    try {
+      final json = entry.data! as Map<String, dynamic>;
+      final settings = RestaurantSettings.fromJson(
+        json['settings'] as Map<String, dynamic>,
+      );
+      final tables = [
+        for (final t in json['tables'] as List)
+          RestaurantTable.fromJson(t as Map<String, dynamic>),
+      ]..sort((a, b) => a.number.compareTo(b.number));
+      if (!_plausible(settings, tables)) {
+        throw const FormatException('values out of range');
+      }
+      _settings = settings;
+      _tables = tables;
+    } on Object catch (error) {
+      debugPrint('Ignoring the kept restaurant settings: $error');
+      unawaited(cache.clear());
+      return false;
+    }
+    _source = DataSource.cached;
+    _applyGlobals(_settings);
+    notifyListeners();
+    return true;
+  }
+
+  /// Settings the app can safely show and price with (the server's own
+  /// limits); anything else in a kept copy means it is damaged.
+  static bool _plausible(
+    RestaurantSettings s,
+    List<RestaurantTable> tables,
+  ) =>
+      CurrencyFormatter.lookup(s.currencyCode) != null &&
+      s.utcOffsetMinutes >= -720 &&
+      s.utcOffsetMinutes <= 840 &&
+      s.taxRateBasisPoints >= 0 &&
+      s.taxRateBasisPoints <= 2800 &&
+      s.serviceChargeBasisPoints >= 0 &&
+      s.serviceChargeBasisPoints <= 2000 &&
+      tables.every((t) => t.number > 0) &&
+      tables.map((t) => t.number).toSet().length == tables.length;
 
   /// Time zone and currency are read everywhere through static helpers.
   static void _applyGlobals(RestaurantSettings settings) {

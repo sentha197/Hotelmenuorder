@@ -60,6 +60,7 @@ export 'src/state/network_access_settings_controller.dart';
 export 'src/state/order_controller.dart';
 export 'src/state/settings_controller.dart';
 export 'src/storage/key_value_store.dart';
+export 'src/storage/snapshot_cache.dart';
 export 'src/utils/currency.dart';
 export 'src/utils/formatters.dart';
 export 'src/utils/restaurant_time.dart';

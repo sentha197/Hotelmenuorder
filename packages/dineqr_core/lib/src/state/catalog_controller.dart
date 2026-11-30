@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,7 @@ import '../models/promotion.dart';
 import '../models/staff.dart';
 import '../repositories/menu_repository.dart';
 import '../storage/key_value_store.dart';
+import '../storage/snapshot_cache.dart';
 import '../utils/currency.dart';
 import 'access.dart';
 import 'settings_controller.dart';
@@ -24,6 +26,7 @@ class CatalogController extends ChangeNotifier {
     this._store, {
     this._guard,
     this._audit,
+    this._cache,
     bool Function()? showSoldOut,
     DateTime Function()? clock,
   }) : _showSoldOut = showSoldOut ?? (() => true),
@@ -42,6 +45,9 @@ class CatalogController extends ChangeNotifier {
   final KeyValueStore _store;
   final AccessGuard? _guard;
   final AuditLog? _audit;
+
+  /// Keeps a copy of the menu for the next start (the customer app).
+  final SnapshotCache? _cache;
   final bool Function() _showSoldOut;
   final DateTime Function() _clock;
 
@@ -53,6 +59,13 @@ class CatalogController extends ChangeNotifier {
   Future<void>? _pending;
 
   LoadState get state => _state;
+
+  DataSource _source = DataSource.none;
+
+  /// Where the menu on screen came from: with [DataSource.cached] it is the
+  /// copy from an earlier start, shown while the current one loads. Orders
+  /// are still priced and checked by the server.
+  DataSource get source => _source;
 
   /// Dishes guests can see: not archived, in an active category, and (unless
   /// sold-out dishes are hidden) also those that are temporarily sold out.
@@ -111,15 +124,23 @@ class CatalogController extends ChangeNotifier {
   }
 
   Future<void> _fetch() async {
-    _state = LoadState.loading;
-    notifyListeners();
+    // The first load shows the menu kept from an earlier start (if any) at
+    // once; it stays on screen until the server's arrives, and also when
+    // the server cannot be reached.
+    if (_source == DataSource.none) _restoreCached();
+    final keepShowing = _source == DataSource.cached;
+    if (!keepShowing) {
+      _state = LoadState.loading;
+      notifyListeners();
+    }
     try {
-      _categories = await _repository.fetchCategories();
-      _all = await _repository.fetchMenu();
-      _promotions = await _repository.fetchPromotions();
+      final categories = await _repository.fetchCategories();
+      final items = await _repository.fetchMenu();
+      final promotions = await _repository.fetchPromotions();
+      _received(categories, items, promotions);
       _state = LoadState.ready;
     } on Object {
-      _state = LoadState.error;
+      if (!keepShowing) _state = LoadState.error;
     }
     notifyListeners();
   }
@@ -131,9 +152,63 @@ class CatalogController extends ChangeNotifier {
     final categories = await _repository.fetchCategories();
     final items = await _repository.fetchMenu();
     final promotions = await _repository.fetchPromotions();
+    _received(categories, items, promotions);
+    notifyListeners();
+  }
+
+  void _received(
+    List<MenuCategory> categories,
+    List<MenuItem> items,
+    List<Promotion> promotions,
+  ) {
     _categories = categories;
     _all = items;
     _promotions = promotions;
+    _source = DataSource.fresh;
+    final cache = _cache;
+    if (cache != null) {
+      unawaited(
+        cache.write({
+          'categories': [for (final c in categories) c.toJson()],
+          'items': [for (final i in items) i.toJson()],
+          'promotions': [for (final p in promotions) p.toJson()],
+        }),
+      );
+    }
+  }
+
+  /// Puts the kept menu on screen, when a usable copy exists.
+  void _restoreCached() {
+    final cache = _cache;
+    final entry = cache?.read();
+    if (cache == null || entry == null) return;
+    try {
+      final json = entry.data! as Map<String, dynamic>;
+      final categories = [
+        for (final c in json['categories'] as List)
+          MenuCategory.fromJson(c as Map<String, dynamic>),
+      ];
+      final byId = {for (final c in categories) c.id: c};
+      final items = [
+        for (final i in json['items'] as List)
+          MenuItem.fromJson(i as Map<String, dynamic>, categories: byId),
+      ];
+      final promotions = [
+        for (final p in json['promotions'] as List)
+          Promotion.fromJson(p as Map<String, dynamic>),
+      ];
+      // An empty copy is no menu: keep the loading state instead.
+      if (items.isEmpty) throw const FormatException('no dishes');
+      _categories = categories;
+      _all = items;
+      _promotions = promotions;
+    } on Object catch (error) {
+      debugPrint('Ignoring the kept menu: $error');
+      unawaited(cache.clear());
+      return;
+    }
+    _source = DataSource.cached;
+    _state = LoadState.ready;
     notifyListeners();
   }
 

@@ -5,7 +5,9 @@ import 'package:dineqr_core/dineqr_core.dart';
 import 'package:dineqr_customer/app/app.dart';
 import 'package:dineqr_customer/app/dependencies.dart';
 import 'package:dineqr_customer/features/splash/splash_screen.dart';
+import 'package:dineqr_customer/features/table_confirmation/table_confirmation_screen.dart';
 import 'package:dineqr_customer/state/session_controller.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'app_flow_test.dart' show settle, usePhoneScreen;
@@ -111,31 +113,110 @@ void main() {
     expect(find.text('Scan QR Code'), findsOneWidget);
   });
 
-  group('waiting for the server', () {
-    Future<CustomerDependencies> withServer(SettingsRepository settings) {
-      final store = MemoryStore();
+  group('with a server', () {
+    Future<CustomerDependencies> withServer(
+      SettingsRepository settings, {
+      MemoryStore? store,
+      MenuRepository? menu,
+      String url = 'http://api.test',
+    }) {
+      final s = store ?? MemoryStore();
       return CustomerDependencies.create(
-        store: store,
+        store: s,
         config: CustomerConfig(
           enableCamera: false,
           demoMode: false,
-          api: ApiConfig(baseUrl: Uri.parse('http://api.test')),
+          api: ApiConfig(baseUrl: Uri.parse(url)),
         ),
         settingsRepository: settings,
-        menuRepository: DemoMenuRepository(
-          latency: Duration.zero,
-          store: store,
-        ),
+        menuRepository:
+            menu ?? DemoMenuRepository(latency: Duration.zero, store: s),
         orderRepository: LocalOrderRepository(
-          store,
+          s,
           latency: Duration.zero,
           seedDemoOrders: false,
         ),
-        billingRepository: LocalBillingRepository(store),
+        billingRepository: LocalBillingRepository(s),
+        connectivity: const Stream.empty(),
+        accessPollEvery: null,
       );
     }
 
-    testWidgets('the splash shows at once and says it is connecting', (
+    /// Stops what keeps timers running; awaiting a stream cancel would never
+    /// finish under the test clock.
+    Future<void> shutDown(
+      WidgetTester tester,
+      CustomerDependencies deps,
+    ) async {
+      deps.liveUpdates?.dispose().ignore();
+      deps.backend?.realtime.stop().ignore();
+      deps.sync?.dispose();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    }
+
+    /// A guest seated at table 7 [ago] with a server session still valid.
+    Future<void> seat(MemoryStore store, Duration ago) async {
+      final since = DateTime.now().subtract(ago);
+      await SessionController(store, clock: () => since).startSession(7);
+      await store.write(
+        'guest.session',
+        jsonEncode({
+          'token': 'guest-token',
+          'table': 7,
+          'expires': since.add(const Duration(hours: 8)).toIso8601String(),
+        }),
+      );
+    }
+
+    /// An earlier visit that read the restaurant from a working server.
+    Future<MemoryStore> visitedBefore(WidgetTester tester) async {
+      final store = MemoryStore();
+      final deps = await withServer(
+        _ServerSettings()..name = 'Spice Garden',
+        store: store,
+      );
+      await tester.pumpWidget(DineQrApp(dependencies: deps));
+      await tester.pump(const Duration(milliseconds: 2700));
+      await settle(tester, 900);
+      await shutDown(tester, deps);
+      expect(store.read(StorageKeys.settingsCache), isNotNull);
+      expect(store.read(StorageKeys.menuCache), isNotNull);
+      return store;
+    }
+
+    final welcome = find.byType(TableConfirmationScreen);
+
+    testWidgets('kept data belongs to its server only', (tester) async {
+      usePhoneScreen(tester);
+      final store = await visitedBefore(tester);
+
+      // The same server, its address written with a trailing slash.
+      final same = await withServer(
+        _ServerSettings()..failures = 1000,
+        store: store,
+        url: 'http://api.test/',
+      );
+      expect(same.settings.source, DataSource.cached);
+      expect(same.settings.settings.name, 'Spice Garden');
+      same.sync!.dispose();
+      same.liveUpdates!.dispose().ignore();
+
+      // Another restaurant's server on the same device: nothing of the
+      // first one is shown, and the old copy is dropped.
+      final other = await withServer(
+        _ServerSettings()..failures = 1000,
+        store: store,
+        url: 'https://other-hotel.example',
+      );
+      expect(other.settings.source, DataSource.none);
+      expect(other.settings.settings.name, isNot('Spice Garden'));
+      expect(other.catalog.source, isNot(DataSource.cached));
+      await shutDown(tester, other);
+      await shutDown(tester, same);
+    });
+
+    testWidgets('a first visit opens the scanner without waiting', (
       tester,
     ) async {
       usePhoneScreen(tester);
@@ -144,44 +225,149 @@ void main() {
       await tester.pumpWidget(DineQrApp(dependencies: deps));
       expect(find.byType(SplashScreen), findsOneWidget);
 
+      // The server has not answered, and the scanner is open anyway.
+      await tester.pump(const Duration(milliseconds: 2700));
+      await settle(tester, 900);
+      expect(find.text('Scan QR Code'), findsOneWidget);
+
+      // A code scanned now waits for the restaurant's tables, saying so.
+      await tester.tap(find.text('Use a demo QR code'));
+      await settle(tester, 500);
+      await tester.tap(find.text('Table 05').last);
+      await settle(tester, 300);
+      expect(find.textContaining('Connecting to the restaurant'), findsOne);
+      expect(welcome, findsNothing);
+
+      settings.gate!.complete();
+      await settle(tester, 1000);
+      await settle(tester, 1000);
+      expect(welcome, findsOneWidget);
+      await shutDown(tester, deps);
+    });
+
+    testWidgets('a code scanned while the server is down can be retried', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final settings = _ServerSettings()..failures = 1000;
+      final deps = await withServer(settings);
+      await tester.pumpWidget(DineQrApp(dependencies: deps));
+      await tester.pump(const Duration(milliseconds: 2700));
+      await settle(tester, 900);
+      expect(find.text('Scan QR Code'), findsOneWidget);
+
+      // The server cannot be reached: the guest is told, and can rescan.
+      await tester.tap(find.text('Use a demo QR code'));
+      await settle(tester, 500);
+      await tester.tap(find.text('Table 05').last);
+      await settle(tester, 600);
+      expect(find.text(const ApiException.network().message), findsOneWidget);
+      expect(welcome, findsNothing);
+      expect(find.text('Scan QR Code'), findsOneWidget);
+
+      // The server is back: the same code is accepted.
+      settings.failures = 0;
+      await tester.tap(find.text('Use a demo QR code'));
+      await settle(tester, 500);
+      await tester.tap(find.text('Table 05').last);
+      await settle(tester, 1000);
+      await settle(tester, 1000);
+      expect(welcome, findsOneWidget);
+      await shutDown(tester, deps);
+    });
+
+    testWidgets('a returning guest opens on the kept restaurant at once', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final store = await visitedBefore(tester);
+      await seat(store, const Duration(minutes: 20));
+
+      // The server is asleep: nothing it sends arrives during the splash.
+      final settings = _ServerSettings()
+        ..name = 'Spice Garden & Grill'
+        ..gate = Completer<void>();
+      final deps = await withServer(
+        settings,
+        store: store,
+        menu: _GatedMenu(settings.gate!.future),
+      );
+      expect(deps.settings.source, DataSource.cached);
+      await tester.pumpWidget(DineQrApp(dependencies: deps));
+      await tester.pump(const Duration(milliseconds: 2700));
+      await settle(tester, 900);
+
+      // Straight back to the menu of the last visit.
+      expect(find.text('Popular Dishes'), findsOneWidget);
+      expect(find.textContaining('Spice Garden'), findsWidgets);
+      expect(find.textContaining('Spice Garden & Grill'), findsNothing);
+      expect(deps.catalog.source, DataSource.cached);
+
+      // The server wakes: its answer replaces the kept copies.
+      settings.gate!.complete();
+      await settle(tester, 600);
+      expect(find.textContaining('Spice Garden & Grill'), findsWidgets);
+      expect(deps.settings.source, DataSource.fresh);
+      expect(deps.catalog.source, DataSource.fresh);
+      expect(deps.sync!.isUpToDate, isTrue);
+      await shutDown(tester, deps);
+    });
+
+    testWidgets('a seated guest with nothing kept waits for the server', (
+      tester,
+    ) async {
+      // The first start after updating from a version that kept nothing:
+      // the restaurant's tables decide whether the session can resume.
+      usePhoneScreen(tester);
+      final store = MemoryStore();
+      await seat(store, const Duration(minutes: 20));
+      final settings = _ServerSettings()..gate = Completer<void>();
+      final deps = await withServer(settings, store: store);
+      await tester.pumpWidget(DineQrApp(dependencies: deps));
+
       await tester.pump(const Duration(milliseconds: 2700));
       expect(find.text('Connecting to the restaurant…'), findsOneWidget);
-      expect(find.text('Scan QR Code'), findsNothing);
-
       await tester.pump(SplashScreen.slowAfter);
       expect(find.textContaining('can take up to a minute'), findsOneWidget);
 
       settings.gate!.complete();
       await settle(tester, 900);
-      expect(find.text('Scan QR Code'), findsOneWidget);
-      // Stops the polling timer; awaiting the stream cancel would never
-      // finish under the test clock.
-      deps.liveUpdates!.dispose().ignore();
+      expect(find.text('Popular Dishes'), findsOneWidget);
+      await shutDown(tester, deps);
     });
 
-    testWidgets('an unreachable server gets a retry, not an endless spinner', (
-      tester,
-    ) async {
+    testWidgets('…and gets a retry when it cannot be reached', (tester) async {
       usePhoneScreen(tester);
-      // The attempt started with the app and the splash's own one both fail.
+      final store = MemoryStore();
+      await seat(store, const Duration(minutes: 20));
+      // The read started with the app and the splash's own one both fail.
       final settings = _ServerSettings()..failures = 2;
-      final deps = await withServer(settings);
+      final deps = await withServer(settings, store: store);
       await tester.pumpWidget(DineQrApp(dependencies: deps));
       await tester.pump(const Duration(milliseconds: 2700));
 
       expect(find.text("Can't reach the restaurant"), findsOneWidget);
       expect(find.text(const ApiException.network().message), findsOneWidget);
-      expect(find.text('Scan QR Code'), findsNothing);
 
       await tester.tap(find.text('Try again'));
       await settle(tester, 900);
-      expect(find.text('Scan QR Code'), findsOneWidget);
-      expect(settings.calls, 3);
-      // Stops the polling timer; awaiting the stream cancel would never
-      // finish under the test clock.
-      deps.liveUpdates!.dispose().ignore();
+      expect(find.text('Popular Dishes'), findsOneWidget);
+      await shutDown(tester, deps);
     });
   });
+}
+
+/// The demo menu, held back until [gate] completes (a server asleep).
+class _GatedMenu extends DemoMenuRepository {
+  _GatedMenu(this.gate) : super(latency: Duration.zero);
+
+  final Future<void> gate;
+
+  @override
+  Future<List<MenuCategory>> fetchCategories() async {
+    await gate;
+    return super.fetchCategories();
+  }
 }
 
 /// Restaurant settings from a server that can be slow ([gate]) or fail
@@ -190,6 +376,7 @@ class _ServerSettings implements SettingsRepository {
   Completer<void>? gate;
   int failures = 0;
   int calls = 0;
+  String name = 'Server Restaurant';
 
   @override
   Future<RestaurantSettings> fetchSettings() async {
@@ -199,7 +386,7 @@ class _ServerSettings implements SettingsRepository {
       failures--;
       throw const ApiException.network();
     }
-    return const RestaurantSettings(takeawayOrdersEnabled: true);
+    return RestaurantSettings(name: name, takeawayOrdersEnabled: true);
   }
 
   @override

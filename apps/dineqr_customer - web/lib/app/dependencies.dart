@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../state/session_controller.dart';
 import '../state/shell_controller.dart';
+import 'server_sync.dart';
 
 /// Runtime switches for the customer app.
 class CustomerConfig {
@@ -60,7 +61,14 @@ class CustomerDependencies {
     required this.shell,
     this.backend,
     this.liveUpdates,
+    this.sync,
   });
+
+  /// How long a kept copy of the restaurant's settings, and of its menu, may
+  /// be shown while the current one loads. Older copies are dropped: after
+  /// that long the guest waits for the server instead.
+  static const settingsKeptFor = Duration(days: 30);
+  static const menuKeptFor = Duration(days: 7);
 
   static Future<CustomerDependencies> create({
     KeyValueStore? store,
@@ -84,6 +92,19 @@ class CustomerDependencies {
     final storage = store ?? await DineQrServices.openStorage();
     final api = config.demoMode ? null : config.api;
     final backend = api == null ? null : DineQrBackend.guest(api, storage);
+    // With a server, the last settings and menu it sent are kept on the
+    // device, so the next start shows them at once (see [prepare]). They
+    // belong to that server only.
+    SnapshotCache? kept(String key, Duration maxAge) => api == null
+        ? null
+        : SnapshotCache(
+            storage,
+            key,
+            // One server, however its address was written.
+            scope: api.baseUrl.toString().replaceFirst(RegExp(r'/+$'), ''),
+            maxAge: maxAge,
+            clock: clock,
+          );
     // Nothing here waits on the server, so the splash shows at once. The
     // splash waits only for [prepare]; the rest loads in the background.
     final services = await DineQrServices.create(
@@ -98,9 +119,17 @@ class CustomerDependencies {
       orderLatency: orderLatency,
       seedDemoData: seedDemoData,
       clock: clock,
+      settingsCache: kept(StorageKeys.settingsCache, settingsKeptFor),
+      menuCache: kept(StorageKeys.menuCache, menuKeptFor),
     );
     final settings = services.settings;
     final catalog = services.catalog;
+    // The restaurant as it was on the last visit, until the server answers.
+    settings.restoreCached();
+    // One stream of connection changes, shared by everything that listens.
+    final connection =
+        (connectivity ?? (backend == null ? null : _connectionStates()))
+            ?.asBroadcastStream();
 
     final cart = CartController(
       storage,
@@ -185,8 +214,7 @@ class CustomerDependencies {
       checker: networkAccessChecker ?? backend?.networkAccess,
       wifi: () => settings.settings.wifi,
       table: () => session.tableNumber,
-      connectivity:
-          connectivity ?? (backend == null ? null : _connectionStates()),
+      connectivity: connection,
       pollEvery: accessPollEvery,
     );
     // The GPS ordering area: a separate check and lock. The server measures
@@ -238,6 +266,13 @@ class CustomerDependencies {
       shell: ShellController(),
       backend: backend,
       liveUpdates: live,
+      sync: backend == null
+          ? null
+          : ServerSync(
+              settings: settings,
+              catalog: catalog,
+              connectivity: connection,
+            ),
     );
     // Started now, so it is under way while the splash plays.
     dependencies.prepare().ignore();
@@ -263,23 +298,39 @@ class CustomerDependencies {
 
   Future<void>? _prepared;
 
-  /// What the splash waits for before it moves on: the restaurant's
-  /// settings and tables, which the scanner checks codes against (including
-  /// whether takeaway is open) and which decide whether a table can be
-  /// resumed. The menu and the guest's orders load in the
-  /// background. Local (demo) data is already loaded.
+  /// What the splash waits for before it moves on. Normally nothing: the
+  /// settings and menu are brought up to date in the background ([sync])
+  /// while the app shows the copies kept from the last visit.
   ///
-  /// Throws [ApiException] when the server cannot be reached; calling it
-  /// again retries.
+  /// It waits for the server only when there is no kept copy and a recent
+  /// table (or takeaway) session could resume, since the restaurant's
+  /// tables decide whether it can. A first visit goes straight to the
+  /// scanner, which waits for them only when a code is scanned
+  /// ([ensureSettings]). Local (demo) data is already loaded.
+  ///
+  /// Throws [ApiException] when it waited and the server cannot be reached;
+  /// calling it again retries.
   Future<void> prepare() => _prepared ??= () async {
-    if (backend == null) return;
+    final sync = this.sync;
+    if (sync == null) return;
+    sync.start();
+    if (settings.hasSettings || session.resumableTable == null) return;
     try {
-      await services.settings.load();
+      await sync.ensureSettings();
     } on Object {
       _prepared = null;
       rethrow;
     }
   }();
+
+  /// The restaurant's settings and tables, from the server unless a copy
+  /// is already shown. Throws [ApiException] when the server cannot be
+  /// reached.
+  Future<void> ensureSettings() async {
+    final sync = this.sync;
+    if (sync == null || settings.hasSettings) return;
+    await sync.ensureSettings();
+  }
 
   final CustomerConfig config;
   final DineQrServices services;
@@ -304,6 +355,10 @@ class CustomerDependencies {
   /// The API connection (null in the offline demo).
   final DineQrBackend? backend;
   final LiveUpdates? liveUpdates;
+
+  /// Keeps the settings and menu current from the server (null in the
+  /// offline demo).
+  final ServerSync? sync;
 
   SettingsController get settings => services.settings;
   CatalogController get catalog => services.catalog;

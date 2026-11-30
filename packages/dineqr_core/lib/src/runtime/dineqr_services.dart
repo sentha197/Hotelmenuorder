@@ -10,6 +10,7 @@ import '../state/catalog_controller.dart';
 import '../state/order_controller.dart';
 import '../state/settings_controller.dart';
 import '../storage/key_value_store.dart';
+import '../storage/snapshot_cache.dart';
 
 /// Runtime switches shared by both apps.
 class AppConfig {
@@ -69,6 +70,8 @@ class DineQrServices {
     Duration orderLatency = const Duration(milliseconds: 900),
     bool? seedDemoData,
     DateTime Function()? clock,
+    SnapshotCache? settingsCache,
+    SnapshotCache? menuCache,
   }) async {
     final now = (clock ?? DateTime.now)();
     final demo = config.demoMode;
@@ -82,6 +85,7 @@ class DineQrServices {
       settingsRepository ?? LocalSettingsRepository(store),
       guard,
       audit,
+      cache: settingsCache,
     );
     final local = billingBackend == null;
     if (local) await settings.load();
@@ -91,6 +95,7 @@ class DineQrServices {
       store,
       guard: guard,
       audit: audit,
+      cache: menuCache,
       showSoldOut: () => settings.settings.showSoldOutDishes,
       clock: clock,
     );

@@ -95,4 +95,8 @@ abstract final class StorageKeys {
   static const audit = 'admin.audit';
   static const inventory = 'inventory.items';
   static const stockMovements = 'inventory.movements';
+
+  /// The customer app's copies of server data ([SnapshotCache]).
+  static const settingsCache = 'cache.restaurant';
+  static const menuCache = 'cache.menu';
 }
