@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../state/admin_session_controller.dart';
 import '../state/inventory_controller.dart';
 import '../state/legal_admin_controller.dart';
+import '../state/receipt_paper_controller.dart';
 import '../state/service_section_controller.dart';
 import '../state/staff_controller.dart';
 
@@ -24,6 +25,7 @@ class AdminDependencies {
     required this.locationProvider,
     required this.legal,
     required this.sections,
+    required this.receiptPaper,
     required this.audit,
     required this.printer,
     this.backend,
@@ -270,6 +272,7 @@ class AdminDependencies {
       locationProvider: locationProvider,
       legal: legal,
       sections: ServiceSectionController(storage),
+      receiptPaper: ReceiptPaperController(storage),
       audit: audit,
       printer: printer,
       backend: backend,
@@ -299,6 +302,9 @@ class AdminDependencies {
   /// Terms & Conditions and Privacy Policy (needs the server).
   final LegalAdminController legal;
   final ServiceSectionController sections;
+
+  /// The thermal roll width receipts print on (58 or 80 mm).
+  final ReceiptPaperController receiptPaper;
   final AuditLog audit;
   final ThermalPrinter printer;
 

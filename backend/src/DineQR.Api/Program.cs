@@ -226,7 +226,7 @@ app.MapHealthChecks("/health", new HealthCheckOptions
         http.Response.WriteAsJsonAsync(new { status = report.Status.ToString() }),
 });
 // Keep-alive target for an external pinger (stops Render's free plan from
-// sleeping). No database check, so it doesn't keep Neon's compute awake.
+// sleeping). No database check, so it costs the database nothing.
 app.MapGet("/ping", () => Results.Text("ok"));
 app.MapDineQrApi();
 app.MapHub<EventsHub>("/hubs/events");

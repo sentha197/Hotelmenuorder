@@ -28,6 +28,11 @@ dependencies:
   url_launcher: ^6.3.3
   # Loads the Maps JavaScript API on the web build.
   web: ^1.1.1
+  # Bill receipts: roll-sized PDFs for the system print dialog, and the
+  # folder a saved bill PDF goes to (already used by the design system).
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

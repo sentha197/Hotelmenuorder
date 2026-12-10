@@ -1,4 +1,4 @@
-import { FileText, Hourglass, Printer, ReceiptText, SearchX, Store, Undo2, Wallet } from 'lucide-react';
+import { Download, FileText, Hourglass, Printer, ReceiptText, SearchX, Store, Undo2, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -11,6 +11,9 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Empty, Notice, PageSkeleton } from '@/components/ui/Feedback';
 import { MetricCard, MetricGrid } from '@/components/ui/Metric';
 import { Page } from '@/components/ui/Page';
+import { toast } from '@/components/ui/Toast';
+import { billDocument, EmptyBillError } from '@/core/billDocument';
+import { downloadBillPdf, paperWidths, printReceipt, savedPaperWidth, savePaperWidth, type PaperWidth } from './billOutput';
 import { counterMethods, invoiceStatusLabel, paymentMethodLabel, paymentMethods, type Invoice, type PaymentMethodType, type PaymentTransaction } from '@/core/billing';
 import { Currency, parseRupees, sumPaise, type Paise } from '@/core/money';
 import { AppFormat, DateRanges, rangePresetLabel, type RangePreset } from '@/core/time';
@@ -194,11 +197,7 @@ export function BillDetailPage() {
       subtitle={`${AppFormat.orderNumber(invoice.orderId)} · ${invoice.tableLabel} · ${invoiceStatusLabel[invoice.status]}`}
       back="/bills"
       width="narrow"
-      actions={
-        <Button icon={Printer} onClick={receipt}>
-          Receipt
-        </Button>
-      }
+      actions={<BillOutputActions invoice={invoice} />}
     >
       {invoice.refundDue && <Notice tone="info">The order was cancelled after a payment of {Currency.format(invoice.netPaid)}. Refund it below.</Notice>}
       {canCollect && (
@@ -220,11 +219,61 @@ export function BillDetailPage() {
           );
         }}
       />
-      <p className="text-center text-[12px] text-faint">No thermal printer connected. Use Receipt to print or save a PDF through the browser.</p>
+      <p className="text-center text-[12px] text-faint">Receipt prints on a {paperWidths.join(' or ')} mm thermal printer. Save PDF downloads the bill.</p>
 
       <RecordPaymentDialog open={recording} invoice={invoice} onClose={() => setRecording(false)} onRecorded={receipt} />
       <RefundDialog payment={refunding} invoice={invoice} onClose={() => setRefunding(null)} />
     </Page>
+  );
+}
+
+/**
+ * Receipt (straight to the thermal printer, at the chosen roll width) and
+ * Save PDF (downloads `<bill number>.pdf`), both from the bill on screen.
+ */
+function BillOutputActions({ invoice }: { invoice: Invoice }) {
+  const [width, setWidth] = useState<PaperWidth>(savedPaperWidth);
+  const [busy, setBusy] = useState<'print' | 'pdf' | null>(null);
+  const run = async (kind: 'print' | 'pdf') => {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      const doc = billDocument(invoice);
+      await (kind === 'print' ? printReceipt(doc, width) : downloadBillPdf(doc));
+    } catch (error) {
+      toast(error instanceof EmptyBillError ? error.message : kind === 'print' ? 'The receipt could not be printed. Please try again.' : 'The PDF could not be created. Please try again.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <>
+      <label className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-panel px-2.5 text-[12.5px] text-muted" title="Thermal paper width">
+        <span className="sr-only sm:not-sr-only">Paper</span>
+        <select
+          aria-label="Thermal paper width"
+          value={width}
+          onChange={(e) => {
+            const next = Number(e.target.value) as PaperWidth;
+            setWidth(next);
+            savePaperWidth(next);
+          }}
+          className="cursor-pointer bg-transparent font-semibold text-ink outline-none"
+        >
+          {paperWidths.map((w) => (
+            <option key={w} value={w}>
+              {w} mm
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button icon={Printer} loading={busy === 'print'} onClick={() => void run('print')}>
+        Receipt
+      </Button>
+      <Button icon={Download} loading={busy === 'pdf'} onClick={() => void run('pdf')}>
+        Save PDF
+      </Button>
+    </>
   );
 }
 

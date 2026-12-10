@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/admin_session_controller.dart';
+import '../../state/receipt_paper_controller.dart';
 import '../../widgets/admin_widgets.dart';
+import 'bill_output_actions.dart';
 
 /// One bill for staff: invoice, payments taken at the billing counter,
 /// refunds and receipt output. Guests pay at the counter, never in the app.
@@ -84,22 +86,6 @@ class AdminBillDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _share(BuildContext context, Invoice invoice) =>
-      runAdminAction(context, () async {
-        final bytes = await ReceiptPdf.build(
-          invoice,
-          logoPng: await BrandAssets.logoPng(),
-          printedAt: DateTime.now(),
-        );
-        await FileExport.sharePdf(bytes, ReceiptPdf.fileName(invoice));
-      });
-
-  Future<void> _thermal(BuildContext context, Invoice invoice) =>
-      runAdminAction(context, () async {
-        final printer = context.read<ThermalPrinter>();
-        await printer.printBytes(EscPosReceipt.encode(invoice, columns: 48));
-      }, success: 'Sent to the thermal printer');
-
   @override
   Widget build(BuildContext context) {
     final admin = context.watch<AdminSessionController>();
@@ -126,26 +112,7 @@ class AdminBillDetailScreen extends StatelessWidget {
         title: Text(invoice.billNumber),
         backgroundColor: Colors.white,
         actions: [
-          IconButton(
-            tooltip: 'Receipt preview and print',
-            icon: const Icon(Icons.print_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AdminGuard(
-                  permission: Permission.viewBills,
-                  child: ReceiptPreviewScreen(
-                    invoice: invoice,
-                    printer: context.read<ThermalPrinter>(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Share receipt PDF',
-            icon: const Icon(Icons.ios_share_rounded),
-            onPressed: () => _share(context, invoice),
-          ),
+          BillOutputActions(invoice: invoice),
           const SizedBox(width: 4),
         ],
       ),
@@ -168,29 +135,20 @@ class AdminBillDetailScreen extends StatelessWidget {
                             'Refund it below.',
                       ),
                     ),
-                  if (canCollect || printer.isAvailable)
+                  if (canCollect)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
                       child: Wrap(
                         spacing: AppSpacing.md,
                         runSpacing: AppSpacing.md,
                         children: [
-                          if (canCollect)
-                            PrimaryButton(
-                              label: 'Record payment',
-                              icon: Icons.point_of_sale_rounded,
-                              expand: false,
-                              height: 46,
-                              onPressed: () => _recordPayment(context, invoice),
-                            ),
-                          if (printer.isAvailable)
-                            SecondaryButton(
-                              label: 'Thermal print',
-                              icon: Icons.print_rounded,
-                              expand: false,
-                              height: 46,
-                              onPressed: () => _thermal(context, invoice),
-                            ),
+                          PrimaryButton(
+                            label: 'Record payment',
+                            icon: Icons.point_of_sale_rounded,
+                            expand: false,
+                            height: 46,
+                            onPressed: () => _recordPayment(context, invoice),
+                          ),
                         ],
                       ),
                     ),
@@ -218,9 +176,14 @@ class AdminBillDetailScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     printer.isAvailable
-                        ? 'Thermal printer: ${printer.description}.'
-                        : '${printer.description}. Use the print button to '
-                              'print through the device.',
+                        ? 'Receipt prints on the thermal printer '
+                              '(${printer.description}, '
+                              '${context.watch<ReceiptPaperController>().paper.label}). '
+                              'Save PDF downloads the bill.'
+                        : '${printer.description}. Receipt prints through the '
+                              'device on '
+                              '${context.watch<ReceiptPaperController>().paper.label} '
+                              'paper. Save PDF downloads the bill.',
                     textAlign: TextAlign.center,
                     style: AppTypography.caption,
                   ),

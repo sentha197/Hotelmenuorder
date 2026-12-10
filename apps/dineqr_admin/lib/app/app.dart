@@ -41,6 +41,7 @@ class DineQrAdminApp extends StatelessWidget {
         Provider<LocationProvider>.value(value: dependencies.locationProvider),
         ChangeNotifierProvider.value(value: dependencies.legal),
         ChangeNotifierProvider.value(value: dependencies.sections),
+        ChangeNotifierProvider.value(value: dependencies.receiptPaper),
         Provider.value(value: dependencies.audit),
         Provider.value(value: dependencies.printer),
         Provider.value(value: dependencies.demoData),

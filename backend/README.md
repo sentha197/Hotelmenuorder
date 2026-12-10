@@ -71,7 +71,7 @@ Restore if ever needed: `pg_restore -h localhost -U postgres -d dineqr --clean <
 (this replaces the current contents, so only do it deliberately).
 
 **Without the .NET SDK** (for example on the machine that only has PostgreSQL,
-or in the Neon SQL editor), run the generated SQL instead. It is idempotent:
+or in the Supabase SQL editor), run the generated SQL instead. It is idempotent:
 each step checks `__EFMigrationsHistory`, so running it twice changes nothing,
 and EF treats the migration as applied afterwards.
 
@@ -635,18 +635,18 @@ cd packages/dineqr_core
 flutter test test/live_api_e2e_test.dart --dart-define=DINEQR_E2E_API_URL=http://localhost:5265 --dart-define=DINEQR_E2E_OWNER_EMAIL=owner@e2e.local --dart-define=DINEQR_E2E_OWNER_PASSWORD=<password>
 ```
 
-## Deploying on Render with Neon
+## Deploying on Render with Supabase
 
 The API runs on Render as a Docker web service built from the root
-`Dockerfile`, at `https://hotelmenuorder.onrender.com`, on a Neon PostgreSQL
-database. The image listens on port 10000 and trusts Render's
+`Dockerfile`, at `https://hotelmenuorder.onrender.com`, on a Supabase
+PostgreSQL database (moved from Neon in December 2026). The image listens on port 10000 and trusts Render's
 `X-Forwarded-Proto`/`X-Forwarded-For`, so the API sees `https` and each
 caller's own address. Set these in the Render service's **Environment**
 (never in the repository):
 
 | Variable | Value |
 | --- | --- |
-| `ConnectionStrings__DefaultConnection` | Neon's connection details in Npgsql form: `Host=<endpoint>.<region>.aws.neon.tech;Port=5432;Database=<db>;Username=<role>;Password=<password>;SSL Mode=VerifyFull` |
+| `ConnectionStrings__DefaultConnection` | Supabase's **session pooler** in Npgsql form: `Host=aws-1-ap-south-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.<project-ref>;Password=<password>;SSL Mode=Require;Maximum Pool Size=10`. Not the `postgresql://` link (Npgsql cannot read it; the API crashes at start), not `SSL Mode=VerifyFull` (Supabase's certificate authority is not in the system store, so the SSL handshake fails), and not the direct `db.<project-ref>.supabase.co` host (IPv6 only, which Render cannot reach). The password goes in as typed: no URL encoding in this form. The pool size stays under the free plan's session pooler limit. |
 | `Jwt__SigningKey` | At least 32 random bytes, e.g. base64 of 48 random bytes |
 | `ImageStorage__PublicBaseUrl` | `https://hotelmenuorder.onrender.com` |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
@@ -658,13 +658,13 @@ audience and lifetimes, `Database:MigrateOnStartup=false`,
 `OpenApi:Enabled=false`). Do not set `ASPNETCORE_URLS` on Render. Set the
 service's **Health Check Path** to `/health`.
 
-Apply migrations from your computer after reviewing them, with the Neon
+Apply migrations from your computer after reviewing them, with the Supabase
 connection string in this terminal only:
 
 ```powershell
 cd backend
 dotnet tool restore
-$env:ConnectionStrings__DefaultConnection = "<Neon connection string>"
+$env:ConnectionStrings__DefaultConnection = "<Supabase connection string>"
 dotnet ef migrations list --project src/DineQR.Api     # pending ones are marked
 dotnet ef migrations script --idempotent --project src/DineQR.Api
 dotnet ef database update --project src/DineQR.Api
@@ -808,15 +808,17 @@ What keeps the API and the web apps fast, and what to keep in mind:
   ahead of time), so a restarted service answers sooner; startup tasks
   already open the database before the first request.
 - **Hosting.** Three settings matter more than any code:
-  - Put the Render service and the Neon database in the **same region**
-    (for guests in India: Render Singapore and Neon Asia Pacific
-    (Singapore)). Every request makes several database round trips.
+  - Put the Render service and the database in the **same region**. Every
+    request makes several database round trips. The Supabase project is in
+    ap-south-1 (Mumbai); a Render service in Singapore adds roughly a
+    Singapore-Mumbai round trip to each of them.
   - Render's free instances sleep after 15 minutes without traffic, and
-    the first request then waits for a cold start; Neon's free tier
-    suspends the database after 5 idle minutes. A paid instance avoids
+    the first request then waits for a cold start; Supabase's free plan
+    pauses a project after a week without activity. A paid instance avoids
     both; otherwise an uptime monitor calling `/health` every 5 minutes
     keeps both awake (`/health` checks the database).
-  - Use Neon's **pooled** connection string (host with `-pooler`).
+  - Use Supabase's **session pooler** connection string (host
+    `*.pooler.supabase.com`, port 5432), as above.
 
 ## Production checklist
 
@@ -835,7 +837,8 @@ What keeps the API and the web apps fast, and what to keep in mind:
 - [ ] `Seed__InitialCatalog` only on the first run, then false (it never
       overwrites, but the real menu should replace the sample one).
 - [ ] `OpenOrdersIndex` applied (`migration-scripts/OpenOrdersIndex.sql`).
-- [ ] Render and Neon in the same region; Neon's pooled connection string.
+- [ ] Render and Supabase in the same region; Supabase's session pooler
+      connection string with `SSL Mode=Require`.
 - [ ] `RetireOnlinePayments` applied; staff trained to record each bill's
       payment at the counter (Bills → Record payment).
 - [ ] The published Terms & Conditions and Privacy Policy describe paying at
