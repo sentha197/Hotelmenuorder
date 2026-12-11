@@ -117,6 +117,10 @@ class OrderPlacedScreen extends StatelessWidget {
                                           'It has not been sent to a real '
                                           'kitchen, and its progress is '
                                           'simulated.'
+                                    : order.isDelivery
+                                    ? 'Your order has been sent to the kitchen. '
+                                          'Track it, and your delivery partner, '
+                                          'live on the map.'
                                     : order.isTakeaway
                                     ? 'Your order has been sent to the kitchen. '
                                           'Follow its progress and collect it '
@@ -147,7 +151,7 @@ class OrderPlacedScreen extends StatelessWidget {
                               index: 6,
                               child: PayAtCounterNotice(
                                 total: order.bill.total,
-                                message: PayAtCounter.placedMessage,
+                                message: PayAtCounter.placedMessageFor(order),
                               ),
                             ),
                             const SizedBox(height: AppSpacing.lg),
@@ -264,11 +268,19 @@ class _OrderNumberCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _Stat(
-                    icon: order.isTakeaway
+                    icon: order.isDelivery
+                        ? Icons.delivery_dining_rounded
+                        : order.isTakeaway
                         ? Icons.shopping_bag_rounded
                         : Icons.table_restaurant_rounded,
-                    label: order.isTakeaway ? 'At the counter' : 'Table',
-                    value: order.isTakeaway
+                    label: order.isDelivery
+                        ? 'To your door'
+                        : order.isTakeaway
+                        ? 'At the counter'
+                        : 'Table',
+                    value: order.isDelivery
+                        ? 'Delivery'
+                        : order.isTakeaway
                         ? 'Takeaway'
                         : AppFormat.table(order.tableNumber),
                   ),

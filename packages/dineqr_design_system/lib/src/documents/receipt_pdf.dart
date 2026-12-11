@@ -316,7 +316,10 @@ abstract final class TableQrPdf {
           pw.Text('Scan • Order • Enjoy', style: theme.label),
           pw.SizedBox(height: 4),
           pw.Text(
-            OrderTables.isTakeaway(table.number)
+            OrderTables.isDelivery(table.number)
+                ? 'Point your phone camera at the code to see the menu and '
+                      'order for delivery to your door.'
+                : OrderTables.isTakeaway(table.number)
                 ? 'Point your phone camera at the code to see the menu and '
                       'order takeaway to collect at the counter.'
                 : 'Point your phone camera at the code to see the menu and '

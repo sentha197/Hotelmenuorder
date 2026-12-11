@@ -1,3 +1,4 @@
+import { addressProblem, type DeliveryAddress } from '../core/delivery';
 import { CheckoutException, OrderTables, validateFeedback, type RestaurantOrder } from '../core/orders';
 import { randomId } from '../core/time';
 import type { GuestPosition } from '../services/locationService';
@@ -52,12 +53,22 @@ export class OrderStore extends Store {
    * Validates the cart, submits it and clears the cart only once the order
    * exists. Calls while an order is being placed are refused.
    */
-  async placeOrder(cart: CartStore, tableNumber: number | null, location: GuestPosition | null = null): Promise<RestaurantOrder> {
+  async placeOrder(
+    cart: CartStore,
+    tableNumber: number | null,
+    location: GuestPosition | null = null,
+    /** Required for a home delivery order. */
+    delivery: DeliveryAddress | null = null,
+  ): Promise<RestaurantOrder> {
     if (this.isPlacing) throw new CheckoutException('alreadyPlacing');
     if (tableNumber == null) throw new CheckoutException('missingTable');
     if (!this.isTableOrderable(tableNumber)) {
-      throw new CheckoutException(OrderTables.isTakeaway(tableNumber) ? 'takeawayUnavailable' : 'tableUnavailable');
+      throw new CheckoutException(
+        OrderTables.isTakeaway(tableNumber) ? 'takeawayUnavailable' : OrderTables.isDelivery(tableNumber) ? 'deliveryUnavailable' : 'tableUnavailable',
+      );
     }
+    const isDelivery = OrderTables.isDelivery(tableNumber);
+    if (isDelivery && (delivery == null || addressProblem(delivery) != null)) throw new CheckoutException('missingAddress');
     if (cart.isEmpty) throw new CheckoutException('emptyCart');
     if (cart.unavailableLines.length) throw new CheckoutException('itemsUnavailable');
 
@@ -70,7 +81,7 @@ export class OrderStore extends Store {
       const instructions = cart.instructions.trim();
       // Retrying the same cart reuses the key, so the server returns the
       // order it may already have created.
-      const signature = JSON.stringify([tableNumber, 'guest', lines, offerCode, instructions]);
+      const signature = JSON.stringify([tableNumber, 'guest', lines, offerCode, instructions, isDelivery ? delivery : null]);
       if (signature !== this.pendingSignature) {
         this.pendingSignature = signature;
         this.pendingKey = randomId(24);
@@ -83,6 +94,7 @@ export class OrderStore extends Store {
         orderType: OrderTables.typeOf(tableNumber),
         expectedTotal: bill.total,
         location,
+        delivery: isDelivery ? delivery : null,
       });
       this.pendingSignature = null;
       this.pendingKey = null;

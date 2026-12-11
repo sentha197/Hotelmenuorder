@@ -2,7 +2,19 @@ import type { AxiosInstance } from 'axios';
 import { auditFromJson, SessionExpiredError, staffFromApi, ValidationError, type AuditEvent, type Permission, type StaffAccount, type StaffRole, allPermissions } from '@/core/access';
 import { Invoice, PaymentTransaction, refundFromJson, type PaymentMethodType, type RefundRecord } from '@/core/billing';
 import { inventoryItemFromJson, movementFromJson, type InventoryItem, type StockMovement } from '@/core/inventory';
-import { acceptanceFromJson, legalVersionFromJson, type LegalAcceptanceRecord, type LegalDocumentDraft, type LegalDocumentKind, type LegalDocumentVersion } from '@/core/legal';
+import {
+  partnerFromJson,
+  settingsFromJson as deliverySettingsFromJson,
+  settingsToJson as deliverySettingsToJson,
+  staffDeliveryFromJson,
+  staffPartnerFromJson,
+  type DeliveryPartner,
+  type DeliverySettings,
+  type StaffDelivery,
+  type StaffPartner,
+  type VehicleType,
+} from '@/core/delivery';
+import { acceptanceFromJson,legalVersionFromJson, type LegalAcceptanceRecord, type LegalDocumentDraft, type LegalDocumentKind, type LegalDocumentVersion } from '@/core/legal';
 import { categoryFromJson, categoryToJson, extensionFor, itemFromJson, itemToJson, type MenuCategory, type MenuItem } from '@/core/menu';
 import { offerFromJson, offerToJson, promotionFromJson, promotionToJson, type DiscountOffer, type Promotion } from '@/core/offers';
 import { orderFromJson, type OrderStatus, type RestaurantOrder } from '@/core/orders';
@@ -417,5 +429,65 @@ export class DineQrApi {
     if (filter.version != null) params.version = String(filter.version);
     if (filter.customerId) params.customer = filter.customerId;
     return this.legalCall(async () => list(await this.get('/admin/legal/acceptances', params)).map(acceptanceFromJson).filter((r): r is LegalAcceptanceRecord => r != null));
+  }
+
+  // ---------------------------------------------------------- home delivery
+
+  async deliverySettings(): Promise<DeliverySettings> {
+    return deliverySettingsFromJson(await this.get<Json>('/admin/delivery/settings'));
+  }
+
+  saveDeliverySettings(settings: DeliverySettings): Promise<DeliverySettings> {
+    return guarded(async () => deliverySettingsFromJson(await this.send<Json>('put', '/admin/delivery/settings', deliverySettingsToJson(settings))));
+  }
+
+  /** Partners with where they were last seen. Empty for roles that may not see deliveries. */
+  deliveryPartners(): Promise<StaffPartner[]> {
+    return visible(async () => list(await this.get('/admin/delivery/partners')).map(staffPartnerFromJson), []);
+  }
+
+  createDeliveryPartner(partner: { name: string; phone: string; vehicleType: VehicleType; vehicleNumber: string; verified: boolean }): Promise<DeliveryPartner> {
+    return guarded(async () => partnerFromJson(await this.send<Json>('post', '/admin/delivery/partners', partner)));
+  }
+
+  updateDeliveryPartner(id: string, change: { name?: string; vehicleType?: VehicleType; vehicleNumber?: string; verified?: boolean; active?: boolean }): Promise<DeliveryPartner> {
+    return guarded(async () => partnerFromJson(await this.send<Json>('patch', `/admin/delivery/partners/${enc(id)}`, change)));
+  }
+
+  /** Deliveries not yet finished. Empty for roles that may not see deliveries. */
+  activeDeliveries(): Promise<StaffDelivery[]> {
+    return visible(async () => list(await this.get('/admin/delivery/active')).map(staffDeliveryFromJson), []);
+  }
+
+  async deliveryHistory(from: Date, to?: Date): Promise<StaffDelivery[]> {
+    const params: Record<string, string> = { from: from.toISOString() };
+    if (to) params.to = to.toISOString();
+    return list(await this.get('/admin/delivery/history', params)).map(staffDeliveryFromJson);
+  }
+
+  /** Offers the delivery to [partnerId]; they still accept it in their app. */
+  assignDelivery(orderId: string, partnerId: string): Promise<StaffDelivery> {
+    return guarded(async () => staffDeliveryFromJson(await this.send<Json>('post', `/admin/delivery/orders/${enc(orderId)}/assign`, { partnerId })));
+  }
+
+  /** Offers the delivery to the nearest free partner now. */
+  autoAssignDelivery(orderId: string): Promise<StaffDelivery> {
+    return guarded(async () => staffDeliveryFromJson(await this.send<Json>('post', `/admin/delivery/orders/${enc(orderId)}/auto-assign`, {})));
+  }
+
+  /** Takes the delivery back from its partner (before pickup). */
+  unassignDelivery(orderId: string): Promise<StaffDelivery> {
+    return guarded(async () => staffDeliveryFromJson(await this.send<Json>('post', `/admin/delivery/orders/${enc(orderId)}/unassign`, {})));
+  }
+
+  async deliveryMessages(orderId: string): Promise<{ id: string; sender: string; senderName: string; kind: string; body: string; at: Date }[]> {
+    return list(await this.get(`/admin/delivery/orders/${enc(orderId)}/messages`)).map((m) => ({
+      id: String(m.id ?? ''),
+      sender: String(m.sender ?? ''),
+      senderName: String(m.senderName ?? ''),
+      kind: String(m.kind ?? 'chat'),
+      body: String(m.body ?? ''),
+      at: new Date(String(m.at ?? '')),
+    }));
   }
 }

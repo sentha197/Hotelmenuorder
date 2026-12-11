@@ -273,7 +273,8 @@ public sealed class NetworkAccessService(
 
     /// Whether the restriction covers sessions for [table].
     public static bool AppliesTo(RestaurantSettings settings, int table) =>
-        settings.WifiRestrictionEnabled &&
+        // Never delivery: those customers order from home.
+        settings.WifiRestrictionEnabled && !OrderTables.IsDelivery(table) &&
         (!OrderTables.IsTakeaway(table) || settings.WifiRestrictTakeaway);
 
     private Task<RestaurantSettings> SettingsAsync(CancellationToken ct) =>
@@ -320,7 +321,7 @@ public sealed class NetworkAccessService(
     {
         var now = Now;
         DateTime? verifiedAt = verified ? now : null;
-        int? tableNumber = OrderTables.IsTakeaway(table) ? null : table;
+        int? tableNumber = OrderTables.IsTable(table) ? table : null;
         return db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO guest_sessions (id, settings_id, table_number, status, created_at, expires_at,
                                         verified_at, status_changed_at)
@@ -360,7 +361,7 @@ public sealed class NetworkAccessService(
         var settings = await SettingsAsync(ct);
         if (!AppliesTo(settings, table)) return false;
         var now = Now;
-        int? tableNumber = OrderTables.IsTakeaway(table) ? null : table;
+        int? tableNumber = OrderTables.IsTable(table) ? table : null;
         // A session from before sessions were recorded gets a row too; its
         // real expiry is in its token, so this is only an estimate.
         var expires = now.AddHours(8);

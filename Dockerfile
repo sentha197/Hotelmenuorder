@@ -9,6 +9,9 @@ RUN npm ci --no-audit --no-fund
 
 COPY apps/dineqr_customer-web/ ./
 ENV VITE_API_URL=
+# Optional: a Google Maps JavaScript API key for the delivery maps (a browser
+# key, restricted to the site's address). Empty = maps drawn without streets.
+ARG VITE_GOOGLE_MAPS_API_KEY=
 RUN npm run build
 # Brotli and gzip copies of the hashed assets, served as they are (no
 # compression work per request).
@@ -26,6 +29,7 @@ RUN npm ci --no-audit --no-fund
 COPY apps/dineqr_admin_web/ ./
 RUN rm -f .env.*.local
 ENV VITE_API_URL=
+ARG VITE_GOOGLE_MAPS_API_KEY=
 RUN npm run build -- --base=/admin/
 COPY tools/precompress.mjs /tools/precompress.mjs
 RUN node /tools/precompress.mjs dist

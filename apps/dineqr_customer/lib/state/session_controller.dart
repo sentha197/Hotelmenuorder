@@ -53,6 +53,10 @@ class SessionController extends ChangeNotifier {
   bool get isTakeaway =>
       _tableNumber != null && OrderTables.isTakeaway(_tableNumber!);
 
+  /// Whether this session orders for delivery to an address.
+  bool get isDelivery =>
+      _tableNumber != null && OrderTables.isDelivery(_tableNumber!);
+
   /// `Table 05`, `Takeaway`, or an empty string before a code is scanned.
   String get tableLabel =>
       _tableNumber == null ? '' : OrderTables.label(_tableNumber!);

@@ -1,3 +1,4 @@
+import { addressToJson, type DeliveryAddress } from '../core/delivery';
 import { CheckoutException, RestaurantOrder, type CheckoutError, type OrderType } from '../core/orders';
 import { ApiException, SessionExpiredError, type ApiClient } from './api';
 import { LOCATION_CODES, positionToJson, type GuestPosition } from './locationService';
@@ -15,6 +16,8 @@ export interface OrderSubmission {
   expectedTotal: number;
   /** The guest's position, while the GPS ordering area is on. */
   location?: GuestPosition | null;
+  /** Where a home delivery order goes. */
+  delivery?: DeliveryAddress | null;
 }
 
 /** Maps the server's refusal to the checkout reasons the screens explain. */
@@ -27,6 +30,9 @@ export function checkoutErrorFor(error: ApiException): CheckoutException {
         takeawayUnavailable: 'takeawayUnavailable',
         // From servers before the rename.
         parcelUnavailable: 'takeawayUnavailable',
+        deliveryUnavailable: 'deliveryUnavailable',
+        deliveryDetailsRequired: 'missingAddress',
+        outsideDeliveryArea: 'outsideDeliveryArea',
         orderTypeMismatch: 'sessionExpired',
         itemsUnavailable: 'itemsUnavailable',
         invalidOptions: 'itemsUnavailable',
@@ -38,7 +44,8 @@ export function checkoutErrorFor(error: ApiException): CheckoutException {
   // Known reasons have their own wording; otherwise the server's (e.g.
   // prices changed, or why the GPS check refused), unless it was
   // unreachable or failed.
-  const known = reason !== 'failed' && reason !== 'itemsUnavailable' && reason !== 'locationRefused';
+  // The delivery area refusal names the distance: the server's words.
+  const known = reason !== 'failed' && reason !== 'itemsUnavailable' && reason !== 'locationRefused' && reason !== 'outsideDeliveryArea';
   return new CheckoutException(reason, known || error.isOffline || error.status >= 500 ? null : error.message);
 }
 
@@ -67,6 +74,7 @@ export class OrderService {
         expectedTotal: order.expectedTotal,
         // For the GPS ordering area, measured by the server.
         ...(order.location ? { location: positionToJson(order.location) } : {}),
+        ...(order.delivery ? { delivery: addressToJson(order.delivery) } : {}),
       });
       return RestaurantOrder.fromJson(json);
     } catch (error) {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/admin_gate.dart';
+import '../state/delivery_board_controller.dart';
 import 'admin_theme.dart';
 import 'dependencies.dart';
 
@@ -45,6 +46,9 @@ class DineQrAdminApp extends StatelessWidget {
         Provider.value(value: dependencies.audit),
         Provider.value(value: dependencies.printer),
         Provider.value(value: dependencies.demoData),
+        ChangeNotifierProvider<DeliveryBoardController?>.value(
+          value: dependencies.deliveries,
+        ),
       ],
       child: MaterialApp(
         title: 'DineQR Admin',

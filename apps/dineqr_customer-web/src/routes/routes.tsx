@@ -73,6 +73,10 @@ export const routes: RouteObject[] = [
       // What a table's QR code opens (Google Lens, the phone camera).
       { path: '/t/:table', element: <TableEntryPage /> },
       { path: '/takeaway', element: <TableEntryPage takeaway /> },
+      // The restaurant's delivery link (flyers, WhatsApp, social media).
+      { path: '/delivery', element: <TableEntryPage delivery /> },
+      // Delivery partners: their own sign-in and pages, loaded only here.
+      { path: '/partner/*', lazy: page(() => import('../partner/PartnerApp'), (m) => m.PartnerApp) },
       {
         element: <Shell />,
         children: [

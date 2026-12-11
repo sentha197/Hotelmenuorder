@@ -21,14 +21,16 @@ enum OrderStatus {
 
   /// [label] for an order of [type].
   String labelFor(OrderType type) => switch (this) {
-    readyToServe when type.isTakeaway => 'Ready for Pickup',
+    readyToServe when type.isTakeaway || type.isDelivery => 'Ready for Pickup',
     served when type.isTakeaway => 'Collected',
+    served when type.isDelivery => 'Delivered',
     _ => label,
   };
 
   /// [shortLabel] for an order of [type].
   String shortLabelFor(OrderType type) => switch (this) {
     served when type.isTakeaway => 'Collected',
+    served when type.isDelivery => 'Delivered',
     _ => shortLabel,
   };
 

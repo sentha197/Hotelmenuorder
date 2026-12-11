@@ -12,6 +12,9 @@ enum TableQrError {
   ),
   takeawayUnavailable(
     'Takeaway orders are not being taken right now. Please ask a staff member.',
+  ),
+  deliveryUnavailable(
+    'Delivery orders are not being taken right now. Please call the restaurant.',
   );
 
   const TableQrError(this.message);
@@ -40,6 +43,11 @@ final class ValidTakeawayQr extends TableQrResult {
   const ValidTakeawayQr();
 }
 
+/// The restaurant's single delivery code: an order brought to an address.
+final class ValidDeliveryQr extends TableQrResult {
+  const ValidDeliveryQr();
+}
+
 final class InvalidTableQr extends TableQrResult {
   const InvalidTableQr(this.error);
 
@@ -52,8 +60,9 @@ final class InvalidTableQr extends TableQrResult {
 ///   printed on its card: the server starts a table session only with it,
 ///   so knowing a table number is not enough to order from elsewhere;
 /// - `DINEQR:TAKEAWAY` — order to collect, no table;
+/// - `DINEQR:DELIVERY` — order delivered to an address, no table;
 /// - with [webBase] set, the same codes as links to the DineQR web app,
-///   `<webBase>/t/05` and `<webBase>/takeaway`, which a phone camera or
+///   `<webBase>/t/05`, `<webBase>/takeaway` and `<webBase>/delivery`, which a phone camera or
 ///   Google Lens opens in the browser.
 ///
 /// A QR code only says where an order is placed. It never grants access to
@@ -140,6 +149,7 @@ abstract final class TableQrParser {
   static String linkFor(int table, Uri base, {String? cardKey}) {
     final root = base.toString().replaceFirst(RegExp(r'/+$'), '');
     if (OrderTables.isTakeaway(table)) return '$root/takeaway';
+    if (OrderTables.isDelivery(table)) return '$root/delivery';
     final key = isCardKey(cardKey) ? '?k=$cardKey' : '';
     return '$root/t/${table.toString().padLeft(2, '0')}$key';
   }
@@ -169,6 +179,10 @@ abstract final class TableQrParser {
   );
   static final RegExp _linkTakeaway = RegExp(
     r'^/takeaway/?$',
+    caseSensitive: false,
+  );
+  static final RegExp _linkDelivery = RegExp(
+    r'^/delivery/?$',
     caseSensitive: false,
   );
 
@@ -202,6 +216,7 @@ abstract final class TableQrParser {
         return '$prefix${table.group(1)}${isCardKey(key) ? ':$key' : ''}';
       }
       if (_linkTakeaway.hasMatch(path)) return takeawayPayload;
+      if (_linkDelivery.hasMatch(path)) return deliveryPayload;
     }
     return '';
   }
@@ -209,6 +224,9 @@ abstract final class TableQrParser {
   /// The one takeaway code. It carries no table, so every takeaway guest
   /// scans the same code and no duplicate codes can be generated.
   static const takeawayPayload = 'DINEQR:TAKEAWAY';
+
+  /// The one delivery code: guests ordering from home scan or open it.
+  static const deliveryPayload = 'DINEQR:DELIVERY';
 
   /// Codes printed before the DineQR rename keep working.
   static const legacyPrefixes = ['BITEANDDINE:TABLE:'];
@@ -230,6 +248,7 @@ abstract final class TableQrParser {
   /// restaurant's configured tables when they are known. [takeawayEnabled]
   /// says whether the restaurant is taking takeaway orders; it defaults to
   /// false so a takeaway code is refused unless the setting says otherwise.
+  /// [deliveryEnabled] does the same for the delivery code.
   /// [webBases] are the web app addresses whose links are accepted (by
   /// default [acceptedWebBases]).
   static TableQrResult parse(
@@ -237,6 +256,7 @@ abstract final class TableQrParser {
     bool Function(int table)? tableExists,
     bool Function(int table)? tableActive,
     bool takeawayEnabled = false,
+    bool deliveryEnabled = false,
     Iterable<Uri>? webBases,
   }) {
     var value = raw?.trim() ?? '';
@@ -256,6 +276,12 @@ abstract final class TableQrParser {
           : const InvalidTableQr(TableQrError.takeawayUnavailable);
     }
 
+    if (upper == deliveryPayload) {
+      return deliveryEnabled
+          ? const ValidDeliveryQr()
+          : const InvalidTableQr(TableQrError.deliveryUnavailable);
+    }
+
     final matched = [prefix, ...legacyPrefixes].where(upper.startsWith);
     if (matched.isEmpty) {
       return const InvalidTableQr(TableQrError.unrecognized);
@@ -268,8 +294,8 @@ abstract final class TableQrParser {
     }
     final table = int.parse(parts.group(1)!);
     // Table zero is the takeaway sentinel, never a real table a code can
-    // name.
-    if (OrderTables.isTakeaway(table)) {
+    // name (and the regex admits no minus sign for delivery's -1).
+    if (!OrderTables.isTable(table)) {
       return const InvalidTableQr(TableQrError.invalidTable);
     }
     final exists = tableExists == null
@@ -285,6 +311,8 @@ abstract final class TableQrParser {
   static String payloadFor(int table, {String? cardKey}) =>
       OrderTables.isTakeaway(table)
       ? takeawayPayload
+      : OrderTables.isDelivery(table)
+      ? deliveryPayload
       : '$prefix${table.toString().padLeft(2, '0')}'
             '${isCardKey(cardKey) ? ':$cardKey' : ''}';
 }

@@ -282,6 +282,7 @@ public sealed partial class SettingsService(
     CurrentCaller caller,
     AuditTrail audit,
     Notifier notifier,
+    Delivery.DeliveryService deliveries,
     TimeProvider clock)
 {
     /// Guests get the coupons they can use today.
@@ -291,7 +292,11 @@ public sealed partial class SettingsService(
         var today = OfferRules.Today(settings, clock.GetUtcNow().UtcDateTime);
         var offers = (await db.Offers.AsNoTracking().Where(o => o.IsActive).ToListAsync(ct))
             .Where(o => OfferRules.IsLive(o, today));
-        return settings.ToDto(offers) with { Location = await LocationAsync(settings.Id, ct) };
+        return settings.ToDto(offers) with
+        {
+            Location = await LocationAsync(settings.Id, ct),
+            Delivery = await deliveries.PublicAsync(ct),
+        };
     }
 
     public async Task<SettingsDto> ForStaffAsync(CancellationToken ct)
@@ -299,7 +304,11 @@ public sealed partial class SettingsService(
         await caller.RequireStaffAsync(ct);
         var settings = await db.Settings.AsNoTracking().SingleAsync(ct);
         var offers = await db.Offers.AsNoTracking().ToListAsync(ct);
-        return settings.ToDto(offers, staff: true) with { Location = await LocationAsync(settings.Id, ct) };
+        return settings.ToDto(offers, staff: true) with
+        {
+            Location = await LocationAsync(settings.Id, ct),
+            Delivery = await deliveries.PublicAsync(ct),
+        };
     }
 
     /// The GPS ordering area as guests are told about it (read only here;

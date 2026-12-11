@@ -2,6 +2,7 @@ using DineQR.Api.Contracts;
 using DineQR.Api.Data;
 using DineQR.Api.Domain;
 using DineQR.Api.Infrastructure;
+using DineQR.Api.Services.Delivery;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -14,6 +15,9 @@ public sealed class OrderService(
     Notifier notifier,
     LegalService legal,
     GeofenceService geofence,
+    DeliveryService deliveries,
+    DeliveryAdminService deliveryAdmin,
+    DeliveryNotifier deliveryEvents,
     TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
@@ -21,7 +25,8 @@ public sealed class OrderService(
     private IQueryable<Order> Full => db.Orders
         .Include(o => o.Lines)
         .Include(o => o.History)
-        .Include(o => o.Invoice);
+        .Include(o => o.Invoice)
+        .Include(o => o.Delivery!).ThenInclude(d => d.Partner);
 
     /// Places an order priced entirely from the server's menu, settings and
     /// offers. Guests order for the table (or takeaway) of their session;
@@ -63,7 +68,11 @@ public sealed class OrderService(
         // The GPS ordering area, measured here from the position sent with
         // the order (403 when outside or unusable). Independent of, and in
         // addition to, the Wi-Fi check (DineInNetworkFilter) that already ran.
-        if (guestSession != null) await geofence.RequireGuestLocationAsync(request.Location, ct);
+        // Delivery orders come from the customer's home: no area check.
+        if (guestSession != null && !OrderTables.IsDelivery(table))
+        {
+            await geofence.RequireGuestLocationAsync(request.Location, ct);
+        }
 
         if (request.Lines is not { Count: > 0 })
         {
@@ -80,6 +89,8 @@ public sealed class OrderService(
                 $"Instructions can be at most {Pricing.MaxInstructions} characters.");
         }
 
+        // A delivery order's address, checked before anything is written.
+        var delivery = OrderTables.IsDelivery(table) ? await deliveries.PrepareAsync(request.Delivery, ct) : null;
         var settings = await db.Settings.AsNoTracking().SingleAsync(ct);
         if (OrderTables.IsTakeaway(table))
         {
@@ -90,6 +101,10 @@ public sealed class OrderService(
                 throw ApiException.Conflict("takeawayUnavailable",
                     "Takeaway orders are not being taken right now. Please ask a staff member.");
             }
+        }
+        else if (delivery != null)
+        {
+            // Checked by PrepareAsync: delivery is on and the address is in range.
         }
         else
         {
@@ -207,6 +222,7 @@ public sealed class OrderService(
         // Every order has its bill from the start, so guests can pay at any
         // point; it copies the order's pricing snapshot.
         order.Invoice = await NewInvoiceAsync(order, settings, now, ct);
+        if (delivery != null) order.Delivery = delivery;
         db.Orders.Add(order);
         if (staff != null)
         {
@@ -228,6 +244,11 @@ public sealed class OrderService(
             throw;
         }
         await notifier.OrderChanged(order, "created");
+        if (delivery != null)
+        {
+            deliveryEvents.Queue(order.Id, DeliveryStatus.Pending, "created");
+            await deliveryEvents.FlushAsync(ct);
+        }
         await notifier.BillChanged(order.Invoice, guestSession);
         await NotifyIfUsedUpAsync(quote.Discounts, ct);
         return (order, true);
@@ -303,7 +324,7 @@ public sealed class OrderService(
         if (string.IsNullOrWhiteSpace(value)) return null;
         return EnumNames.TryParse<OrderType>(value.Trim(), out var type)
             ? type
-            : throw ApiException.Validation("orderType", "The order type must be dineIn or takeaway.");
+            : throw ApiException.Validation("orderType", "The order type must be dineIn, takeaway or delivery.");
     }
 
     /// The table of a staff order: none for takeaway (given as the type, or
@@ -311,6 +332,12 @@ public sealed class OrderService(
     /// chosen.
     private static int StaffTable(PlaceOrderRequest request, OrderType? type)
     {
+        if (type == OrderType.Delivery)
+        {
+            return request.TableNumber is null or OrderTables.Delivery
+                ? OrderTables.Delivery
+                : throw ApiException.Validation("tableNumber", "A delivery order has no table.");
+        }
         if (type == OrderType.Takeaway)
         {
             return request.TableNumber is null or OrderTables.Takeaway
@@ -318,7 +345,7 @@ public sealed class OrderService(
                 : throw ApiException.Validation("tableNumber", "A takeaway order has no table.");
         }
         var table = request.TableNumber ?? throw ApiException.BadRequest("missingTable", "Choose a table first.");
-        if (type == OrderType.DineIn && OrderTables.IsTakeaway(table))
+        if (type == OrderType.DineIn && !OrderTables.IsTable(table))
         {
             throw ApiException.BadRequest("missingTable", "Choose a table first.");
         }
@@ -450,6 +477,12 @@ public sealed class OrderService(
         var staff = await caller.RequireAsync(OrderStatusRules.PermissionFor(target), ct);
         var order = await Full.FirstOrDefaultAsync(o => o.Id == id, ct)
                     ?? throw ApiException.NotFound("Order not found.");
+        // The partner completes a delivery order (with the customer's code).
+        if (OrderTables.IsDelivery(order.TableNumber) && target == OrderStatus.Served)
+        {
+            throw ApiException.Conflict("deliveredByPartner",
+                "A delivery order is completed by its delivery partner at the customer's door.");
+        }
         if (!order.Status.CanTransitionTo(target))
         {
             throw ApiException.Conflict("invalidTransition",
@@ -488,6 +521,10 @@ public sealed class OrderService(
                 invoice.UpdateSettled();
             }
             audit.Record(staff, "order.cancel", $"Cancelled order {order.Id}: {reason}", order.Id);
+            if (OrderTables.IsDelivery(order.TableNumber))
+            {
+                await deliveryAdmin.CancelForOrderAsync(order, reason, staff.FullName, ct);
+            }
         }
         else
         {
@@ -501,6 +538,16 @@ public sealed class OrderService(
             await transaction.CommitAsync(ct);
         }
         await notifier.OrderChanged(order, "status");
+        if (OrderTables.IsDelivery(order.TableNumber))
+        {
+            // The customer's timeline, and the partner (e.g. "ready for pickup").
+            deliveryEvents.Queue(order.Id, null, "orderStatus");
+            if (order.Delivery?.PartnerId is { } partnerId)
+            {
+                deliveryEvents.QueuePartner(partnerId, "orderUpdated", order.Id);
+            }
+            await deliveryEvents.FlushAsync(ct);
+        }
         if (target == OrderStatus.Cancelled && order.Invoice != null)
         {
             await notifier.BillChanged(order.Invoice, order.GuestSessionId);

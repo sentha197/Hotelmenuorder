@@ -1,11 +1,14 @@
 import 'package:dineqr_core/dineqr_core.dart';
+import 'package:dineqr_delivery_ui/dineqr_delivery_ui.dart';
 import 'package:dineqr_design_system/dineqr_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/admin_session_controller.dart';
+import '../../state/delivery_board_controller.dart';
 import '../../widgets/admin_widgets.dart';
 import '../billing/admin_bill_detail_screen.dart';
+import '../deliveries/deliveries_screen.dart';
 import 'order_actions.dart';
 
 /// One order for staff: items, instructions, status history, bill and the
@@ -59,6 +62,12 @@ class AdminOrderDetailScreen extends StatelessWidget {
                 children: [
                   FadeSlideIn(child: _Overview(order: order)),
                   const SizedBox(height: AppSpacing.lg),
+                  if (order.delivery case final delivery?) ...[
+                    FadeSlideIn(
+                      child: _DeliveryCard(order: order, delivery: delivery),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
                   if (canAdvance || canCancel)
                     FadeSlideIn(
                       index: 1,
@@ -335,6 +344,54 @@ class _History extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Where a delivery order is: its partner and status, with a way to the
+/// live delivery view. Staff do not mark it served: the partner hands it
+/// over with the customer's code.
+class _DeliveryCard extends StatelessWidget {
+  const _DeliveryCard({required this.order, required this.delivery});
+
+  final RestaurantOrder order;
+  final OrderDeliverySummary delivery;
+
+  @override
+  Widget build(BuildContext context) {
+    final board = context.read<DeliveryBoardController?>();
+    final admin = context.watch<AdminSessionController>();
+    return SectionCard(
+      title: 'Delivery',
+      trailing: DeliveryStatusPill(
+        status: delivery.status,
+        label: delivery.label,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InfoRow('Deliver to', '${delivery.name} · ${delivery.address}'),
+          InfoRow('Partner', delivery.partner ?? 'Not assigned yet'),
+          if (order.status == OrderStatus.readyToServe &&
+              !delivery.status.isPickedUp)
+            Text(
+              'Ready: the delivery partner collects it and hands it over '
+              'with the customer\'s code.',
+              style: AppTypography.caption,
+            ),
+          if (board != null && admin.can(Permission.viewDeliveries)) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => openDelivery(context, board, order.id),
+                icon: const Icon(Icons.map_outlined, size: 18),
+                label: const Text('Track delivery'),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

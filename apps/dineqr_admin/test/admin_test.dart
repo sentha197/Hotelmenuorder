@@ -201,6 +201,7 @@ void main() {
         AdminModule.kitchen,
         AdminModule.orders,
         AdminModule.menu,
+        AdminModule.deliveries,
       ]);
       expect(
         AdminModule.forRole(StaffRole.owner).toSet(),

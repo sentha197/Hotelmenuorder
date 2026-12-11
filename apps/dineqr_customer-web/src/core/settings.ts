@@ -1,5 +1,6 @@
 import { DiscountOffer, type PricingConfig } from './pricing';
-import { TAKEAWAY_TABLE } from './orders';
+import { publicDeliveryFromJson, type PublicDelivery } from './delivery';
+import { DELIVERY_TABLE, TAKEAWAY_TABLE } from './orders';
 
 type Json = Record<string, unknown>;
 
@@ -23,6 +24,8 @@ export interface RestaurantSettings {
   currencyCode: string;
   /** The GPS ordering area (the server keeps the coordinates). */
   location: DineInLocation;
+  /** Home delivery (the delivery link or QR code), off by default. */
+  delivery: PublicDelivery;
 }
 
 /** Whether guests must share their location to order, and the radius. */
@@ -32,9 +35,9 @@ export interface DineInLocation {
   takeaway: boolean;
 }
 
-/** Whether the GPS ordering area covers a session at [table] (0: takeaway). */
+/** Whether the GPS ordering area covers a session at [table] (0: takeaway). Never home delivery: the customer is at home. */
 export const locationAppliesTo = (location: DineInLocation, table: number): boolean =>
-  location.enabled && (table !== 0 || location.takeaway);
+  location.enabled && table !== DELIVERY_TABLE && (table !== 0 || location.takeaway);
 
 export const defaultSettings: RestaurantSettings = {
   name: 'DineQR Demo Restaurant',
@@ -53,6 +56,7 @@ export const defaultSettings: RestaurantSettings = {
   offers: [],
   currencyCode: 'INR',
   location: { enabled: false, radius: 0, takeaway: false },
+  delivery: { enabled: false, maxDistance: 0, pickup: null },
 };
 
 export function settingsFromJson(json: Json): RestaurantSettings {
@@ -75,6 +79,7 @@ export function settingsFromJson(json: Json): RestaurantSettings {
     offers: ((json.offers as Json[] | undefined) ?? []).map(DiscountOffer.fromJson),
     currencyCode: (json.currency as string | undefined) ?? 'INR',
     location: locationFromJson(json.location),
+    delivery: publicDeliveryFromJson(json.delivery),
   };
 }
 
@@ -112,8 +117,9 @@ export const tableFromJson = (json: Json): RestaurantTable => ({
   seats: typeof json.seats === 'number' && json.seats > 0 ? json.seats : null,
 });
 
-/** Whether guests can order at [table]: an active table, or open takeaway. */
+/** Whether guests can order at [table]: an active table, open takeaway, or delivery that is on. */
 export function isOrderable(settings: RestaurantSettings, tables: RestaurantTable[], table: number): boolean {
+  if (table === DELIVERY_TABLE) return settings.delivery.enabled;
   return table === TAKEAWAY_TABLE
     ? settings.takeawayOrdersEnabled
     : (tables.find((t) => t.number === table)?.isActive ?? false);

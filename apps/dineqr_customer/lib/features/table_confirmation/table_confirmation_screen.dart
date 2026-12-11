@@ -69,8 +69,14 @@ class _TableConfirmationScreenState extends State<TableConfirmationScreen> {
   @override
   Widget build(BuildContext context) {
     final isTakeaway = OrderTables.isTakeaway(widget.tableNumber);
-    // The badge shows the bare number for a table; takeaway has none.
-    final label = isTakeaway ? 'Takeaway' : AppFormat.table(widget.tableNumber);
+    final isDelivery = OrderTables.isDelivery(widget.tableNumber);
+    // The badge shows the bare number for a table; takeaway and delivery
+    // have none.
+    final label = isDelivery
+        ? 'Delivery'
+        : isTakeaway
+        ? 'Takeaway'
+        : AppFormat.table(widget.tableNumber);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
@@ -143,7 +149,11 @@ class _TableConfirmationScreenState extends State<TableConfirmationScreen> {
                             FadeSlideIn(
                               index: 4,
                               child: Text(
-                                isTakeaway
+                                isDelivery
+                                    ? "You're all set. Browse the menu, order, "
+                                          'and track your delivery partner live '
+                                          'to your door.'
+                                    : isTakeaway
                                     ? "You're all set. Browse the menu, order, "
                                           'and collect it at the counter when '
                                           "it's ready."
@@ -156,7 +166,10 @@ class _TableConfirmationScreenState extends State<TableConfirmationScreen> {
                             const SizedBox(height: AppSpacing.xl),
                             FadeSlideIn(
                               index: 5,
-                              child: _Steps(takeaway: isTakeaway),
+                              child: _Steps(
+                                takeaway: isTakeaway,
+                                delivery: isDelivery,
+                              ),
                             ),
                             const Spacer(flex: 3),
                             FadeSlideIn(
@@ -180,7 +193,7 @@ class _TableConfirmationScreenState extends State<TableConfirmationScreen> {
                                 size: 18,
                               ),
                               label: Text(
-                                isTakeaway
+                                isTakeaway || isDelivery
                                     ? 'Eating in? Scan your table QR'
                                     : 'Not your table? Scan again',
                               ),
@@ -278,6 +291,7 @@ class _TableChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isTakeaway = OrderTables.isTakeaway(table);
+    final isDelivery = OrderTables.isDelivery(table);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -289,16 +303,18 @@ class _TableChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isTakeaway
+            isDelivery
+                ? Icons.delivery_dining_rounded
+                : isTakeaway
                 ? Icons.shopping_bag_rounded
                 : Icons.table_restaurant_rounded,
             size: 18,
             color: AppColors.primary,
           ),
           const SizedBox(width: 6),
-          if (isTakeaway)
+          if (isTakeaway || isDelivery)
             Text(
-              'Takeaway order',
+              isDelivery ? 'Home delivery' : 'Takeaway order',
               style: AppTypography.cardTitle.copyWith(
                 color: AppColors.primary,
                 fontSize: 15,
@@ -328,16 +344,19 @@ class _TableChip extends StatelessWidget {
 }
 
 class _Steps extends StatelessWidget {
-  const _Steps({required this.takeaway});
+  const _Steps({required this.takeaway, this.delivery = false});
 
   final bool takeaway;
+  final bool delivery;
 
   @override
   Widget build(BuildContext context) {
     final steps = [
       (Icons.menu_book_rounded, 'Browse'),
       (Icons.touch_app_rounded, 'Order'),
-      takeaway
+      delivery
+          ? (Icons.delivery_dining_rounded, 'Track')
+          : takeaway
           ? (Icons.shopping_bag_rounded, 'Collect')
           : (Icons.room_service_rounded, 'Enjoy'),
     ];

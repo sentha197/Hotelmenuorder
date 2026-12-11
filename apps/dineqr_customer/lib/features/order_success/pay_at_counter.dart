@@ -17,6 +17,23 @@ abstract final class PayAtCounter {
   static const beforeOrdering =
       'No payment is needed now. Place your order and pay at the billing '
       'counter.';
+
+  // Delivery orders are paid to the delivery partner at the door (cash or
+  // UPI to the restaurant), who records it in the partner app.
+  static const deliveryPlacedMessage =
+      'Your order has been placed! Pay your delivery partner in cash or by '
+      'UPI when it arrives.';
+  static const deliveryReminder =
+      'Pay your delivery partner on delivery (cash or UPI).';
+  static const deliveryBeforeOrdering =
+      'No payment is needed now. Pay your delivery partner in cash or by UPI '
+      'when your order arrives.';
+
+  static String reminderFor(RestaurantOrder order) =>
+      order.isDelivery ? deliveryReminder : reminder;
+
+  static String placedMessageFor(RestaurantOrder order) =>
+      order.isDelivery ? deliveryPlacedMessage : placedMessage;
 }
 
 /// The order's total and where to pay it: the billing counter.

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CircleAlert, ConciergeBell, Hand, QrCode as QrIcon, RefreshCw, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
+import { ArrowRight, BookOpen, Bike, CircleAlert, ConciergeBell, Hand, MapPin, QrCode as QrIcon, RefreshCw, ShoppingBag, UtensilsCrossed, WifiOff } from 'lucide-react';
 import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -6,7 +6,7 @@ import { Lockup, Wordmark } from '../components/brand';
 import { LegalLinks } from '../components/legal';
 import { Button, Confetti, FadeIn, QrLoader } from '../components/ui';
 import { allowedQrOrigins, basePath } from '../config';
-import { OrderTables, TAKEAWAY_TABLE } from '../core/orders';
+import { DELIVERY_TABLE, OrderTables, TAKEAWAY_TABLE } from '../core/orders';
 import { keyOf, parseTableQr, payloadFor, qrErrorMessage, tableOf, type QrError } from '../core/qr';
 import { AppFormat } from '../core/time';
 import { paths } from '../routes/paths';
@@ -19,12 +19,13 @@ import { iconSize, lockupHeight } from '../components/sizes';
 const SLOW_AFTER_MS = 8000;
 
 /**
- * `/t/05` and `/takeaway`: where a table's QR code leads when it is scanned
+ * `/t/05`, `/takeaway` and `/delivery`: where a table's QR code (or the
+ * restaurant's delivery link) leads when it is scanned
  * with Google Lens or the phone camera (and where the in-app scanner goes).
  * The table is checked against the restaurant before anything is offered,
  * and the guest confirms it before the server session starts.
  */
-export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
+export function TableEntryPage({ takeaway = false, delivery = false }: { takeaway?: boolean; delivery?: boolean }) {
   const { settings, session } = useApp();
   useStore(settings);
   useStore(session);
@@ -33,8 +34,8 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
   const [search] = useSearchParams();
   const [slow, setSlow] = useState(false);
 
-  const raw = takeaway ? null : (params.table ?? '');
-  const table = takeaway ? TAKEAWAY_TABLE : /^\d{1,3}$/.test(raw ?? '') ? Number(raw) : null;
+  const raw = takeaway || delivery ? null : (params.table ?? '');
+  const table = delivery ? DELIVERY_TABLE : takeaway ? TAKEAWAY_TABLE : /^\d{1,3}$/.test(raw ?? '') ? Number(raw) : null;
 
   useEffect(() => {
     if (settings.state === 'ready') return;
@@ -45,7 +46,7 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
 
   if (table == null) return <EntryProblem error="unrecognized" />;
   if (settings.state === 'error') return <EntryOffline onRetry={() => settings.load().catch(() => undefined)} />;
-  if (settings.state !== 'ready') return <EntryLoading slow={slow} takeaway={takeaway} />;
+  if (settings.state !== 'ready') return <EntryLoading slow={slow} takeaway={takeaway} delivery={delivery} />;
 
   const result = parseTableQr(payloadFor(table, search.get('k')), {
     allowedOrigins: allowedQrOrigins(),
@@ -53,6 +54,7 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
     tableExists: settings.isKnownTable,
     tableActive: settings.isOrderable,
     takeawayEnabled: settings.settings.takeawayOrdersEnabled,
+    deliveryEnabled: settings.settings.delivery.enabled,
   });
   if (result.kind === 'invalid') return <EntryProblem error={result.error} />;
   const resolved = tableOf(result)!;
@@ -61,12 +63,12 @@ export function TableEntryPage({ takeaway = false }: { takeaway?: boolean }) {
   return <Welcome table={resolved} cardKey={keyOf(result)} seats={settings.seatsAt(resolved)} restaurant={settings.settings.name} />;
 }
 
-function EntryLoading({ slow, takeaway }: { slow: boolean; takeaway: boolean }) {
+function EntryLoading({ slow, takeaway, delivery = false }: { slow: boolean; takeaway: boolean; delivery?: boolean }) {
   return (
     <div className="entry entry--center" role="status">
       <Lockup height={lockupHeight.lg} />
       <QrLoader size={34} label="Opening your table" />
-      <p className="t-section">{takeaway ? 'Opening takeaway…' : 'Opening your table…'}</p>
+      <p className="t-section">{delivery ? 'Opening home delivery…' : takeaway ? 'Opening takeaway…' : 'Opening your table…'}</p>
       {slow && (
         <FadeIn>
           <p className="t-secondary t-center" style={{ maxWidth: 300 }}>
@@ -104,7 +106,8 @@ function EntryOffline({ onRetry }: { onRetry: () => void }) {
 
 function EntryProblem({ error }: { error: QrError }) {
   const navigate = useNavigate();
-  const title = error === 'tableInactive' || error === 'takeawayUnavailable' ? 'Not taking orders here' : 'This code doesn’t work';
+  const title =
+    error === 'tableInactive' || error === 'takeawayUnavailable' || error === 'deliveryUnavailable' ? 'Not taking orders here' : 'This code doesn’t work';
   return (
     <div className="entry entry--center">
       <Lockup height={lockupHeight.lg} />
@@ -131,6 +134,7 @@ function Welcome({ table, cardKey, seats, restaurant }: { table: number; cardKey
   const reduced = useReducedMotion();
   const [starting, setStarting] = useState(false);
   const isTakeaway = OrderTables.isTakeaway(table);
+  const isDelivery = OrderTables.isDelivery(table);
 
   const start = async () => {
     if (starting) return;
@@ -148,7 +152,11 @@ function Welcome({ table, cardKey, seats, restaurant }: { table: number; cardKey
   const steps = [
     { icon: <BookOpen size={iconSize.lg} />, label: 'Browse' },
     { icon: <Hand size={iconSize.lg} />, label: 'Order' },
-    isTakeaway ? { icon: <ShoppingBag size={iconSize.lg} />, label: 'Collect' } : { icon: <ConciergeBell size={iconSize.lg} />, label: 'Enjoy' },
+    isDelivery
+      ? { icon: <MapPin size={iconSize.lg} />, label: 'Track' }
+      : isTakeaway
+        ? { icon: <ShoppingBag size={iconSize.lg} />, label: 'Collect' }
+        : { icon: <ConciergeBell size={iconSize.lg} />, label: 'Enjoy' },
   ];
 
   return (
@@ -170,7 +178,7 @@ function Welcome({ table, cardKey, seats, restaurant }: { table: number; cardKey
             <i />
           </span>
           <div className="welcome__badge-inner">
-            <TableArt label={isTakeaway ? 'Takeaway' : AppFormat.table(table)} takeaway={isTakeaway} />
+            <TableArt label={isDelivery ? 'Delivery' : isTakeaway ? 'Takeaway' : AppFormat.table(table)} takeaway={isTakeaway || isDelivery} />
             <span className="welcome__beam" aria-hidden />
           </div>
         </motion.div>
@@ -182,16 +190,18 @@ function Welcome({ table, cardKey, seats, restaurant }: { table: number; cardKey
         </FadeIn>
         <FadeIn index={3}>
           <span className="welcome__chip">
-            {isTakeaway ? <ShoppingBag size={iconSize.md} /> : <UtensilsCrossed size={iconSize.md} />}
-            {isTakeaway ? 'Takeaway order' : <CountUp to={table} />}
-            {!isTakeaway && seats != null && <span className="welcome__seats">· {seats === 1 ? '1 seat' : `${seats} seats`}</span>}
+            {isDelivery ? <Bike size={iconSize.md} /> : isTakeaway ? <ShoppingBag size={iconSize.md} /> : <UtensilsCrossed size={iconSize.md} />}
+            {isDelivery ? 'Home delivery' : isTakeaway ? 'Takeaway order' : <CountUp to={table} />}
+            {!isTakeaway && !isDelivery && seats != null && <span className="welcome__seats">· {seats === 1 ? '1 seat' : `${seats} seats`}</span>}
           </span>
         </FadeIn>
         <FadeIn index={4}>
           <p className="t-secondary t-center welcome__text">
-            {isTakeaway
-              ? 'You’re all set. Browse the menu, order, and collect it at the counter when it’s ready.'
-              : 'You’re all set. Browse the menu and order straight from your table.'}
+            {isDelivery
+              ? 'Order from home: we deliver to your door, and you can follow your delivery partner live. Pay by cash or UPI when it arrives.'
+              : isTakeaway
+                ? 'You’re all set. Browse the menu, order, and collect it at the counter when it’s ready.'
+                : 'You’re all set. Browse the menu and order straight from your table.'}
             {restaurant ? <span className="welcome__restaurant"> {restaurant}</span> : null}
           </p>
         </FadeIn>
@@ -211,7 +221,7 @@ function Welcome({ table, cardKey, seats, restaurant }: { table: number; cardKey
             Start Ordering
           </Button>
           <Button variant="ghost" muted block icon={<QrIcon size={iconSize.md} />} disabled={starting} onClick={() => navigate(paths.scan, { replace: true })}>
-            {isTakeaway ? 'Eating in? Scan your table QR' : 'Not your table? Scan again'}
+            {isDelivery ? 'At the restaurant? Scan your table QR' : isTakeaway ? 'Eating in? Scan your table QR' : 'Not your table? Scan again'}
           </Button>
           <LegalLinks intro="Before your first order you'll be asked to accept our" />
         </FadeIn>

@@ -143,7 +143,13 @@ class _CartScreenState extends State<CartScreen> {
                 ),
                 children: [
                   if (tableLabel.isNotEmpty)
-                    _TableStrip(label: tableLabel, takeaway: takeaway),
+                    _TableStrip(
+                      label: tableLabel,
+                      takeaway: takeaway,
+                      delivery: context.select<SessionController, bool>(
+                        (session) => session.isDelivery,
+                      ),
+                    ),
                   if (unavailable.isNotEmpty)
                     _SoldOutNotice(
                       count: unavailable.length,
@@ -195,10 +201,15 @@ class _CartScreenState extends State<CartScreen> {
 }
 
 class _TableStrip extends StatelessWidget {
-  const _TableStrip({required this.label, required this.takeaway});
+  const _TableStrip({
+    required this.label,
+    required this.takeaway,
+    this.delivery = false,
+  });
 
   final String label;
   final bool takeaway;
+  final bool delivery;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +235,9 @@ class _TableStrip extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Icon(
-              takeaway
+              delivery
+                  ? Icons.delivery_dining_rounded
+                  : takeaway
                   ? Icons.shopping_bag_rounded
                   : Icons.table_restaurant_rounded,
               size: 18,
@@ -235,7 +248,9 @@ class _TableStrip extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Text(
-                  takeaway
+                  delivery
+                      ? 'Delivery · to the address you give at checkout'
+                      : takeaway
                       ? 'Takeaway · collect at the counter'
                       : 'Ordering for $label',
                   style: AppTypography.label.copyWith(

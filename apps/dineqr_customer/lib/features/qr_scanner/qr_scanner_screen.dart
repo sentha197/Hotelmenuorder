@@ -105,6 +105,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       tableExists: settings.isKnownTable,
       tableActive: settings.isOrderable,
       takeawayEnabled: settings.settings.takeawayOrdersEnabled,
+      deliveryEnabled: settings.settings.delivery.enabled,
     );
     switch (result) {
       case ValidTableQr(:final tableNumber, :final cardKey):
@@ -115,6 +116,9 @@ class _QrScannerScreenState extends State<QrScannerScreen>
       // sentinel and the welcome screen says to collect at the counter.
       case ValidTakeawayQr():
         await _accept(OrderTables.takeaway);
+      // The delivery code: the address is asked for at checkout.
+      case ValidDeliveryQr():
+        await _accept(OrderTables.delivery);
       case InvalidTableQr(:final error):
         // The camera keeps reporting the same wrong code; only react once
         // every few seconds.

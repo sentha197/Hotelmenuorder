@@ -1,7 +1,9 @@
-import { BadgeCheck, NotebookPen, ReceiptText, ShoppingBag, Store, Tag, UtensilsCrossed } from 'lucide-react';
+import { BadgeCheck, Bike, NotebookPen, ReceiptText, ShoppingBag, Store, Tag, UtensilsCrossed } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { BillSummary } from '../components/bill';
+import { DeliveryAddressForm, rememberAddress, restoreAddress } from '../components/DeliveryAddressForm';
+import { addressProblem, type DeliveryAddress } from '../core/delivery';
 import { FoodImage } from '../components/food';
 import { LegalConsent, LegalLinks } from '../components/legal';
 import type { LegalKind } from '../core/legal';
@@ -11,7 +13,7 @@ import type { GuestPosition } from '../services/locationService';
 import { AppBar, BrandPanel, Button, Card, EmptyState, FadeIn, QrLoader, VegIndicator } from '../components/ui';
 import { Currency } from '../core/money';
 import { CheckoutException, OrderTables } from '../core/orders';
-import { PAY_AT_COUNTER } from '../core/payAtCounter';
+import { PAY_AT_COUNTER, PAY_ON_DELIVERY } from '../core/payAtCounter';
 import { offerErrorMessage } from '../core/pricing';
 import { AppFormat } from '../core/time';
 import { paths } from '../routes/paths';
@@ -21,7 +23,8 @@ import { iconSize } from '../components/sizes';
 
 /** Review before placing the order. Only the server's answer places it. */
 export function CheckoutPage() {
-  const { cart, orders, session, settings, catalog, toasts, legal, location } = useApp();
+  const { cart, orders, session, settings, catalog, toasts, legal, location, locationProvider } = useApp();
+  useStore(settings);
   useStore(cart);
   useStore(orders);
   useStore(legal);
@@ -30,6 +33,10 @@ export function CheckoutPage() {
   /** The documents the guest ticked (never ticked in advance). */
   const [ticked, setTicked] = useState<ReadonlySet<LegalKind>>(new Set());
   const table = session.tableNumber;
+  const delivery = table != null && OrderTables.isDelivery(table);
+  // Where a delivery goes; the last address on this device to start with.
+  const [address, setAddress] = useState<DeliveryAddress>(() => restoreAddress());
+  const [showAddressErrors, setShowAddressErrors] = useState(false);
   const pending = legal.pending;
   const consented = pending.every((d) => ticked.has(d.kind));
   const busy = orders.isPlacing || legal.accepting;
@@ -49,6 +56,14 @@ export function CheckoutPage() {
     });
 
   const place = async () => {
+    if (delivery) {
+      const problem = addressProblem(address, settings.settings.delivery);
+      if (problem) {
+        setShowAddressErrors(true);
+        toasts.show(problem, { tone: 'error', durationMs: 6000 });
+        return;
+      }
+    }
     // The GPS ordering area: a fresh position, checked again right before
     // the order and sent with it (the server measures it once more).
     let position: GuestPosition | null;
@@ -73,7 +88,8 @@ export function CheckoutPage() {
       }
     }
     try {
-      const order = await orders.placeOrder(cart, table, position);
+      const order = await orders.placeOrder(cart, table, position, delivery ? address : null);
+      if (delivery) rememberAddress(address);
       setSubmitted(true);
       navigator.vibrate?.(30);
       navigate(paths.orderPlaced(order.id), { replace: true });
@@ -88,6 +104,7 @@ export function CheckoutPage() {
       switch (error.reason) {
         case 'tableUnavailable':
         case 'takeawayUnavailable':
+        case 'deliveryUnavailable':
           void settings.load().catch(() => undefined);
           navigate(paths.scan);
           break;
@@ -97,6 +114,9 @@ export function CheckoutPage() {
           break;
         case 'itemsUnavailable':
           navigate(paths.cart);
+          break;
+        case 'missingAddress':
+          setShowAddressErrors(true);
           break;
         case 'locationRefused':
           // Outside the area (or an unusable position): show the lock.
@@ -152,12 +172,18 @@ export function CheckoutPage() {
       <div className="page page--narrow stack-lg">
         <FadeIn>
           <BrandPanel lifted className="summary-table">
-            <span className="summary-table__icon">{takeaway ? <ShoppingBag size={iconSize.xl} /> : <UtensilsCrossed size={iconSize.xl} />}</span>
+            <span className="summary-table__icon">
+              {delivery ? <Bike size={iconSize.xl} /> : takeaway ? <ShoppingBag size={iconSize.xl} /> : <UtensilsCrossed size={iconSize.xl} />}
+            </span>
             <div className="grow col">
               <span className="t-caption" style={{ color: 'rgb(255 255 255 / 80%)' }}>
-                {takeaway ? 'Takeaway' : 'Serving to table'}
+                {delivery ? 'Home delivery' : takeaway ? 'Takeaway' : 'Serving to table'}
               </span>
-              {takeaway ? (
+              {delivery ? (
+                <span className="t-section" style={{ fontWeight: 700 }}>
+                  Delivered to your door
+                </span>
+              ) : takeaway ? (
                 <span className="t-section" style={{ fontWeight: 700 }}>
                   Collect at the counter
                 </span>
@@ -176,6 +202,17 @@ export function CheckoutPage() {
             )}
           </BrandPanel>
         </FadeIn>
+        {delivery && (
+          <FadeIn index={1}>
+            <DeliveryAddressForm
+              value={address}
+              onChange={setAddress}
+              area={settings.settings.delivery}
+              locationProvider={locationProvider}
+              showErrors={showAddressErrors}
+            />
+          </FadeIn>
+        )}
         <FadeIn index={1}>
           <h2 className="t-section">Your Items ({cart.totalQuantity})</h2>
         </FadeIn>
@@ -242,7 +279,7 @@ export function CheckoutPage() {
           </FadeIn>
         )}
         <p className="row-top t-caption">
-          <Store size={iconSize.sm} /> {PAY_AT_COUNTER.beforeOrdering}
+          <Store size={iconSize.sm} /> {delivery ? PAY_ON_DELIVERY.beforeOrdering : PAY_AT_COUNTER.beforeOrdering}
         </p>
         {legal.status != null && pending.length === 0 && <LegalLinks intro="Your order is placed under our" />}
       </div>

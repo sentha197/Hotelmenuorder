@@ -1,0 +1,40 @@
+name: dineqr_delivery
+description: "DineQR Delivery - the delivery partner app."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dineqr_core:
+    path: ../../packages/dineqr_core
+  dineqr_design_system:
+    path: ../../packages/dineqr_design_system
+  # The live map, partner widgets, calling and turn-by-turn hand-off.
+  dineqr_delivery_ui:
+    path: ../../packages/dineqr_delivery_ui
+
+  provider: ^6.1.5+1
+  # The partner's refresh token (Android Keystore-backed storage).
+  flutter_secure_storage: ^11.2.0
+  # GPS while delivering, kept alive by a foreground service with a
+  # notification when the app is in the background (geolocator_android).
+  geolocator_platform_interface: ^4.4.1
+  geolocator_android: ^5.3.0
+  # Offer alerts while the app is in the background.
+  flutter_local_notifications: ^22.0.0
+  # The HTTP client the API uses (swapped for a MockClient in tests).
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

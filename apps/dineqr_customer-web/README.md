@@ -34,6 +34,7 @@ Build-time, public values only (`.env.*`). Everything here ends up in the browse
 | `VITE_API_URL` | dev: `http://localhost:5264`, build: `https://hotelmenuorder.onrender.com` | API host without `/api/v1`. Empty = same origin, with the host proxying `/api` and `/hubs` to the API. A production build that points at `localhost` fails. |
 | `VITE_QR_ORIGINS` | empty | Extra origins whose table links the in-app scanner accepts (comma separated). The site's own origin is always accepted. |
 | `VITE_DEMO_QR_CODES` | `true` in dev only | Shows "Use a demo QR code" on the scanner (simulated scans of tables 05 and 12, takeaway and two invalid codes). Leave it off in production. |
+| `VITE_GOOGLE_MAPS_API_KEY` | empty | Google Maps JavaScript API key for the delivery maps (address pin, tracking, partner pages). A browser key is public by nature: restrict it to this site's address in the Google Cloud console. Empty = the same real positions drawn to scale without streets. |
 
 ### Production (Render)
 
@@ -47,6 +48,7 @@ To host the site somewhere else instead, list its origin as a Render environment
 |---|---|
 | `https://<site>/t/05` | Table 05. A phone camera or Google Lens opens it in the browser; the in-app scanners read the table from it. |
 | `https://<site>/takeaway` | Takeaway, accepted only while the restaurant takes takeaway orders. |
+| `https://<site>/delivery` (or `DINEQR:DELIVERY`) | Home delivery, accepted only while the restaurant delivers. The admin apps show this code under Deliveries › Settings. |
 | `DINEQR:TABLE:05`, `DINEQR:TAKEAWAY` | The original codes, plus the legacy `BITEANDDINE:TABLE:NN`, `DINEQR:PARCEL` and `BITEANDDINE:PARCEL`. The apps' own scanners read them; a phone camera only shows the text. |
 
 Whatever was scanned, the app sends the canonical payload (`DINEQR:TABLE:05`) to `POST /api/v1/guest/sessions`, which checks the table again, so the backend is unchanged. Links from any other website are refused rather than opened, as are site links that are not table links.
@@ -60,6 +62,10 @@ flutter build apk --dart-define=DINEQR_WEB_URL=https://<your web host>
 Customer APKs built before this change don't read link codes. Codes printed earlier keep working in every app, but only link codes open from Google Lens: print the codes again to replace them.
 
 **The welcome page** (`/t/05`) checks the table with `GET /api/v1/tables` and shows its number and seats. An unknown table, an inactive table or closed takeaway shows an explanation instead of the scanner. A guest whose session has ended goes back to their table's page (one tap on Start Ordering), not to the scanner.
+
+## Delivery partners (`/partner`)
+
+Delivery partners sign in at `https://<site>/partner` with an SMS code, go online, take offers and work each delivery through to the customer's handover code. The page shares the phone's GPS only while it is open (it keeps the screen awake while online); the DineQR Delivery Android app (`apps/dineqr_delivery`) also tracks with the screen off. The page is its own bundle, loaded only on `/partner`. Setup and limits: [docs/DELIVERY_TRACKING.md](../../docs/DELIVERY_TRACKING.md).
 
 ## Hosting
 

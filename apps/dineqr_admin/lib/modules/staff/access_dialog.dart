@@ -27,6 +27,10 @@ const accessGroups = <(String, List<Permission>)>[
     ],
   ),
   (
+    'Deliveries',
+    [Permission.viewDeliveries, Permission.manageDeliveries],
+  ),
+  (
     'Bills and the billing counter',
     [Permission.viewBills, Permission.collectPayments, Permission.issueRefunds],
   ),
@@ -54,6 +58,9 @@ const _notes = {
   Permission.manageStaff:
       'Can add staff and reset their passwords. Owner accounts stay protected.',
   Permission.viewFinancials: 'Needed to see revenue figures.',
+  Permission.manageDeliveries:
+      'Can assign partners, add and verify partners, and change delivery '
+      'settings.',
 };
 
 /// Asks the owner what [account] may do. Returns the chosen permissions, or

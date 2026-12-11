@@ -16,6 +16,7 @@ public sealed partial class AuthService(
     AuditTrail audit,
     NetworkAccessService network,
     TableCodes tableCodes,
+    Delivery.DeliveryService deliveries,
     TimeProvider clock)
 {
     public const int MaxFailedAttempts = 5;
@@ -197,6 +198,11 @@ public sealed partial class AuthService(
     [GeneratedRegex(@"^(DINEQR:(TAKEAWAY|PARCEL)|BITEANDDINE:PARCEL)$", RegexOptions.IgnoreCase)]
     private static partial Regex TakeawayQr();
 
+    /// The restaurant's delivery link or QR code (shared on flyers, WhatsApp,
+    /// social media): starts a delivery session for a customer at home.
+    [GeneratedRegex(@"^DINEQR:DELIVERY$", RegexOptions.IgnoreCase)]
+    private static partial Regex DeliveryQr();
+
     /// A scanned table QR becomes a guest session token scoped to that table.
     /// It grants no staff permission. Rescanning the same table with a valid
     /// token keeps the session (and so the guest's order history).
@@ -208,7 +214,12 @@ public sealed partial class AuthService(
     {
         var payload = (request.QrPayload ?? "").Trim();
         int number;
-        if (TakeawayQr().IsMatch(payload))
+        if (DeliveryQr().IsMatch(payload))
+        {
+            await deliveries.RequireEnabledAsync(ct);
+            number = OrderTables.Delivery;
+        }
+        else         if (TakeawayQr().IsMatch(payload))
         {
             var settings = await db.Settings.AsNoTracking().SingleAsync(ct);
             if (!settings.TakeawayOrdersEnabled)

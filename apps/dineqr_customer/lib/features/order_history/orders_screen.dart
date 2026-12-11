@@ -315,7 +315,7 @@ class OrderCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        PayAtCounter.reminder,
+                        PayAtCounter.reminderFor(order),
                         style: AppTypography.caption,
                       ),
                     ),

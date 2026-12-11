@@ -4,12 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 int? tableOf(String? raw) => switch (TableQrParser.parse(raw)) {
   ValidTableQr(:final tableNumber) => tableNumber,
   ValidTakeawayQr() => OrderTables.takeaway,
+  ValidDeliveryQr() => OrderTables.delivery,
   InvalidTableQr() => null,
 };
 
 TableQrError? errorOf(String? raw, {bool takeawayEnabled = false}) =>
     switch (TableQrParser.parse(raw, takeawayEnabled: takeawayEnabled)) {
-      ValidTableQr() || ValidTakeawayQr() => null,
+      ValidTableQr() || ValidTakeawayQr() || ValidDeliveryQr() => null,
       InvalidTableQr(:final error) => error,
     };
 
@@ -223,6 +224,47 @@ void main() {
       for (var table = 1; table <= TableQrParser.maxTable; table++) {
         expect(tableOf(TableQrParser.payloadFor(table)), table);
       }
+    });
+  });
+
+  group('delivery QR', () {
+    final site = TableQrParser.webBaseFrom('https://order.example.com')!;
+
+    test('is accepted only while the restaurant delivers', () {
+      expect(
+        TableQrParser.parse(' dineqr:delivery ', deliveryEnabled: true),
+        isA<ValidDeliveryQr>(),
+      );
+      expect(
+        (TableQrParser.parse('DINEQR:DELIVERY') as InvalidTableQr).error,
+        TableQrError.deliveryUnavailable,
+        reason: 'deliveryEnabled defaults to false',
+      );
+    });
+
+    test('reads the delivery link and prints it', () {
+      expect(
+        TableQrParser.parse(
+          'https://order.example.com/delivery',
+          webBases: [site],
+          deliveryEnabled: true,
+        ),
+        isA<ValidDeliveryQr>(),
+      );
+      expect(
+        TableQrParser.linkFor(OrderTables.delivery, site),
+        'https://order.example.com/delivery',
+      );
+      expect(
+        TableQrParser.payloadFor(OrderTables.delivery),
+        TableQrParser.deliveryPayload,
+      );
+    });
+
+    test('is no table: a table code cannot name -1', () {
+      expect(tableOf('DINEQR:TABLE:-1'), isNull);
+      expect(OrderTables.isTable(OrderTables.delivery), isFalse);
+      expect(OrderTables.typeOf(OrderTables.delivery), OrderType.delivery);
     });
   });
 

@@ -8,7 +8,7 @@ import 'restaurant_order.dart';
 /// payments made before online payment was retired; they are kept so that
 /// history still reads.
 enum PaymentMethodType {
-  upi('UPI'),
+  upi('UPI'), 
   card('Card'),
   netBanking('Net banking'),
   wallet('Wallet'),

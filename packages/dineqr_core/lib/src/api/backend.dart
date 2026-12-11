@@ -15,6 +15,8 @@ import '../storage/key_value_store.dart';
 import 'api_auth.dart';
 import 'api_client.dart';
 import 'api_repositories.dart';
+import 'delivery_api.dart';
+import 'delivery_realtime.dart';
 import 'realtime.dart';
 
 /// Everything one app needs to run against the DineQR API: an [ApiClient]
@@ -30,6 +32,7 @@ class DineQrBackend {
     required this.billing,
     required this.billingBackend,
     required this.realtime,
+    required this.deliveryRealtime,
     this.guestSession,
     this.auth,
     this.staff,
@@ -40,6 +43,8 @@ class DineQrBackend {
     this.legalAdmin,
     this.location,
     this.geofenceSettings,
+    this.delivery,
+    this.deliveryAdmin,
   });
 
   /// The customer app: a table-scoped guest session from the scanned QR.
@@ -59,10 +64,12 @@ class DineQrBackend {
       billing: HttpBillingRepository(api, staff: false),
       billingBackend: HttpBillingBackend(api),
       realtime: RealtimeClient(config, token: session.token),
+      deliveryRealtime: DeliveryRealtime(config, token: session.token),
       guestSession: session,
       networkAccess: HttpNetworkAccessChecker(api),
       legal: HttpLegalRepository(api),
       location: HttpGuestLocationChecker(api),
+      delivery: CustomerDeliveryApi(api),
     );
   }
 
@@ -95,12 +102,14 @@ class DineQrBackend {
       billing: HttpBillingRepository(api, staff: true),
       billingBackend: HttpBillingBackend(api),
       realtime: RealtimeClient(config, token: auth.accessToken),
+      deliveryRealtime: DeliveryRealtime(config, token: auth.accessToken),
       auth: auth,
       staff: HttpStaffRepository(api),
       inventory: HttpInventoryRepository(api),
       networkSettings: HttpNetworkAccessSettingsRepository(api),
       legalAdmin: HttpLegalAdminRepository(api),
       geofenceSettings: HttpGeofenceSettingsRepository(api),
+      deliveryAdmin: DeliveryAdminApi(api),
     );
   }
 
@@ -135,6 +144,15 @@ class DineQrBackend {
 
   /// The GPS ordering area's settings (staff app only).
   final GeofenceSettingsRepository? geofenceSettings;
+
+  /// Live delivery tracking (positions, statuses, chat).
+  final DeliveryRealtime deliveryRealtime;
+
+  /// The guest's delivery tracking and chat (customer app only).
+  final CustomerDeliveryApi? delivery;
+
+  /// Delivery partners, settings and assignment (staff app only).
+  final DeliveryAdminApi? deliveryAdmin;
 
   /// Wakes a server that went idle, and its database, without keeping the
   /// answer: a hosted server stops when unused and its first request is

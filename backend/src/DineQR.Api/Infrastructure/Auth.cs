@@ -45,6 +45,7 @@ public static class ClaimNames
     public const string Role = "role";
     public const string Staff = "staff";
     public const string Guest = "guest";
+    public const string Partner = "partner";
 }
 
 public sealed class TokenService(JwtOptions options, TimeProvider clock)
@@ -65,6 +66,17 @@ public sealed class TokenService(JwtOptions options, TimeProvider clock)
             new Claim(ClaimNames.TokenType, ClaimNames.Guest),
             new Claim(ClaimNames.Session, sessionId.ToString()),
             new Claim(ClaimNames.Table, table.ToString())), expires);
+
+    /// A delivery partner's access token: valid only on the partner
+    /// endpoints and the delivery tracking hub.
+    public (string Token, DateTime ExpiresAt) PartnerAccessToken(long partnerId, Guid sessionId)
+    {
+        var expires = clock.GetUtcNow().UtcDateTime.AddMinutes(options.AccessTokenMinutes);
+        return (Write(expires,
+            new Claim(JwtRegisteredClaimNames.Sub, partnerId.ToString()),
+            new Claim(ClaimNames.TokenType, ClaimNames.Partner),
+            new Claim(ClaimNames.Session, sessionId.ToString())), expires);
+    }
 
     /// A random refresh token and the hash that is stored.
     public static (string Token, string Hash) NewRefreshToken()
@@ -118,6 +130,28 @@ public sealed class CurrentCaller(IHttpContextAccessor http, AppDbContext db)
     public bool IsStaff => Principal?.FindFirstValue(ClaimNames.TokenType) == ClaimNames.Staff;
 
     public bool IsGuest => Principal?.FindFirstValue(ClaimNames.TokenType) == ClaimNames.Guest;
+
+    public bool IsPartner => Principal?.FindFirstValue(ClaimNames.TokenType) == ClaimNames.Partner;
+
+    public long? PartnerId =>
+        IsPartner && long.TryParse(Principal!.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
+
+    public Guid? PartnerSessionId =>
+        IsPartner && Guid.TryParse(Principal!.FindFirstValue(ClaimNames.Session), out var id) ? id : null;
+
+    /// The signed-in delivery partner, loaded fresh (so a deactivation
+    /// applies at once). Tracked: callers may change it.
+    public async Task<DeliveryPartner> RequirePartnerAsync(CancellationToken ct = default)
+    {
+        var id = PartnerId ?? throw ApiException.Unauthorized(
+            "sessionEnded", "Your session has ended. Please sign in again.");
+        var partner = await db.DeliveryPartners.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (partner is not { IsActive: true })
+        {
+            throw ApiException.Unauthorized("inactive", "Your partner account is not active. Contact the restaurant.");
+        }
+        return partner;
+    }
 
     public Guid? GuestSessionId =>
         IsGuest && Guid.TryParse(Principal!.FindFirstValue(ClaimNames.Session), out var id) ? id : null;
@@ -185,6 +219,8 @@ public static class PermissionLabels
         Permission.ManageStaff => "manage staff",
         Permission.ManageSettings => "change settings",
         Permission.ViewAuditLog => "view the activity log",
+        Permission.ViewDeliveries => "view deliveries",
+        Permission.ManageDeliveries => "manage deliveries and delivery partners",
         _ => "do that",
     };
 }
@@ -195,6 +231,7 @@ public static class Policies
 {
     public const string Staff = "staff";
     public const string Guest = "guest";
+    public const string Partner = "partner";
 
     public static string For(Permission permission) => $"perm:{EnumNames.ToName(permission)}";
 
@@ -202,6 +239,7 @@ public static class Policies
     {
         options.AddPolicy(Staff, p => p.AddRequirements(new StaffRequirement(null)));
         options.AddPolicy(Guest, p => p.RequireClaim(ClaimNames.TokenType, ClaimNames.Guest));
+        options.AddPolicy(Partner, p => p.RequireClaim(ClaimNames.TokenType, ClaimNames.Partner));
         foreach (var permission in Enum.GetValues<Permission>())
         {
             options.AddPolicy(For(permission), p => p.AddRequirements(new StaffRequirement(permission)));

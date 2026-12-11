@@ -4,6 +4,7 @@ import 'package:dineqr_core/dineqr_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../state/admin_session_controller.dart';
+import '../state/delivery_board_controller.dart';
 import '../state/inventory_controller.dart';
 import '../state/legal_admin_controller.dart';
 import '../state/receipt_paper_controller.dart';
@@ -30,6 +31,7 @@ class AdminDependencies {
     required this.printer,
     this.backend,
     this.liveUpdates,
+    this.deliveries,
   });
 
   /// Which mode the build runs in:
@@ -165,6 +167,15 @@ class AdminDependencies {
     );
 
     LiveUpdates? live;
+    // The delivery board (server only); its live connection runs while a
+    // staff member who may see deliveries is signed in.
+    final deliveries = backend?.deliveryAdmin == null
+        ? null
+        : DeliveryBoardController(
+            api: backend!.deliveryAdmin!,
+            realtime: backend.deliveryRealtime,
+            can: admin.can,
+          );
     if (backend == null) {
       await admin.restore();
       await staff.load();
@@ -207,9 +218,14 @@ class AdminDependencies {
         signedIn = id;
         if (id == null) {
           unawaited(backend.realtime.stop());
+          unawaited(backend.deliveryRealtime.stop());
+          deliveries?.clear();
         } else {
           unawaited(reloadAll());
           unawaited(backend.realtime.start());
+          if (admin.can(Permission.viewDeliveries)) {
+            unawaited(backend.deliveryRealtime.start());
+          }
         }
       });
       // Staff data needs a session; polling waits for one.
@@ -277,12 +293,16 @@ class AdminDependencies {
       printer: printer,
       backend: backend,
       liveUpdates: live,
+      deliveries: deliveries,
     );
   }
 
   /// The API connection (null in the offline demo).
   final DineQrBackend? backend;
   final LiveUpdates? liveUpdates;
+
+  /// Deliveries, partners and live tracking (null in the offline demo).
+  final DeliveryBoardController? deliveries;
 
   final AppConfig config;
   final DineQrServices services;

@@ -23,10 +23,17 @@ internal static class ListLoading
         var history = (await db.OrderStatusChanges.AsNoTracking().Where(h => ids.Contains(h.OrderId))
                 .ToListAsync(ct))
             .ToLookup(h => h.OrderId);
+        // Delivery orders: their address and progress, with the partner.
+        var deliveryIds = orders.Where(o => OrderTables.IsDelivery(o.TableNumber)).Select(o => o.Id).ToList();
+        var deliveries = deliveryIds.Count == 0
+            ? new Dictionary<string, OrderDelivery>()
+            : await db.OrderDeliveries.AsNoTracking().Include(d => d.Partner)
+                .Where(d => deliveryIds.Contains(d.OrderId)).ToDictionaryAsync(d => d.OrderId, ct);
         foreach (var order in orders)
         {
             order.Lines = [.. lines[order.Id].OrderBy(l => l.LineNo)];
             order.History = [.. history[order.Id].OrderBy(h => h.At)];
+            order.Delivery = deliveries.GetValueOrDefault(order.Id);
         }
     }
 

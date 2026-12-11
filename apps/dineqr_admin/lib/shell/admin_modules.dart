@@ -27,6 +27,12 @@ enum AdminModule {
     Icons.soup_kitchen_rounded,
     Permission.manageKitchen,
   ),
+  deliveries(
+    'Deliveries',
+    Icons.delivery_dining_outlined,
+    Icons.delivery_dining_rounded,
+    Permission.viewDeliveries,
+  ),
   bills(
     'Bills',
     Icons.request_quote_outlined,
@@ -136,6 +142,7 @@ extension StaffRoleWorkspace on StaffRole {
         AdminModule.dashboard,
         AdminModule.orders,
         AdminModule.kitchen,
+        AdminModule.deliveries,
         AdminModule.bills,
         AdminModule.service,
         AdminModule.menu,
@@ -153,6 +160,7 @@ extension StaffRoleWorkspace on StaffRole {
         AdminModule.dashboard,
         AdminModule.orders,
         AdminModule.kitchen,
+        AdminModule.deliveries,
         AdminModule.service,
         AdminModule.tables,
         AdminModule.menu,
@@ -168,6 +176,7 @@ extension StaffRoleWorkspace on StaffRole {
       const RoleWorkspace('Counter', Icons.point_of_sale_rounded, [
         AdminModule.bills,
         AdminModule.orders,
+        AdminModule.deliveries,
         AdminModule.tables,
         AdminModule.dashboard,
       ]),

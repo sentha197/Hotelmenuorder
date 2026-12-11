@@ -114,6 +114,12 @@ class ApiConfig {
     final base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
     return Uri.parse('$base/hubs/events');
   }
+
+  /// The SignalR hub for live delivery tracking.
+  Uri get deliveryHubUrl {
+    final base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    return Uri.parse('$base/hubs/delivery-tracking');
+  }
 }
 
 /// Why a build has no usable API address, phrased for the person holding

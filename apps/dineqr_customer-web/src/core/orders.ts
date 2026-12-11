@@ -1,18 +1,24 @@
+import { deliverySummaryFromJson, type OrderDeliverySummary } from './delivery';
 import { BillBreakdown } from './pricing';
 import type { Paise } from './money';
 
 type Json = Record<string, unknown>;
 
-export type OrderType = 'dineIn' | 'takeaway';
+export type OrderType = 'dineIn' | 'takeaway' | 'delivery';
 
 /** Table number of a takeaway order (real tables start at 1). */
 export const TAKEAWAY_TABLE = 0;
 
+/** Table number of a home delivery order. */
+export const DELIVERY_TABLE = -1;
+
 export const OrderTables = {
   isTakeaway: (table: number) => table === TAKEAWAY_TABLE,
-  typeOf: (table: number): OrderType => (table === TAKEAWAY_TABLE ? 'takeaway' : 'dineIn'),
-  /** `Table 07` or `Takeaway`. */
-  label: (table: number) => (table === TAKEAWAY_TABLE ? 'Takeaway' : `Table ${table.toString().padStart(2, '0')}`),
+  isDelivery: (table: number) => table === DELIVERY_TABLE,
+  typeOf: (table: number): OrderType => (table === TAKEAWAY_TABLE ? 'takeaway' : table === DELIVERY_TABLE ? 'delivery' : 'dineIn'),
+  /** `Table 07`, `Takeaway` or `Home delivery`. */
+  label: (table: number) =>
+    table === TAKEAWAY_TABLE ? 'Takeaway' : table === DELIVERY_TABLE ? 'Home delivery' : `Table ${table.toString().padStart(2, '0')}`,
 };
 
 export type OrderStatus = 'placed' | 'accepted' | 'preparing' | 'readyToServe' | 'served' | 'cancelled';
@@ -35,11 +41,14 @@ export const OrderStatuses = {
     return typeof name === 'string' && name in statusLabels ? (name as OrderStatus) : 'placed';
   },
   label(status: OrderStatus, type: OrderType = 'dineIn'): string {
+    if (type === 'delivery' && status === 'readyToServe') return 'Packed for Delivery';
+    if (type === 'delivery' && status === 'served') return 'Delivered';
     if (type === 'takeaway' && status === 'readyToServe') return 'Ready for Pickup';
     if (type === 'takeaway' && status === 'served') return 'Collected';
     return statusLabels[status][0];
   },
   shortLabel(status: OrderStatus, type: OrderType = 'dineIn'): string {
+    if (type === 'delivery' && status === 'served') return 'Delivered';
     if (type === 'takeaway' && status === 'served') return 'Collected';
     return statusLabels[status][1];
   },
@@ -113,6 +122,8 @@ export class RestaurantOrder {
     /** `guest`, `staff` or `demoSeed`. */
     readonly source: string,
     readonly cancelReason: string,
+    /** Home delivery orders only. */
+    readonly delivery: OrderDeliverySummary | null = null,
   ) {}
 
   static fromJson(json: Json): RestaurantOrder {
@@ -141,6 +152,7 @@ export class RestaurantOrder {
       (json.demo as boolean | undefined) ?? false,
       (json.source as string | undefined) ?? 'guest',
       (json.cancelReason as string | undefined) ?? '',
+      deliverySummaryFromJson(json.delivery),
     );
   }
 
@@ -154,6 +166,10 @@ export class RestaurantOrder {
 
   get isTakeaway(): boolean {
     return this.type === 'takeaway';
+  }
+
+  get isDelivery(): boolean {
+    return this.type === 'delivery';
   }
 
   get tableLabel(): string {
@@ -192,6 +208,9 @@ export type CheckoutError =
   | 'missingTable'
   | 'tableUnavailable'
   | 'takeawayUnavailable'
+  | 'deliveryUnavailable'
+  | 'missingAddress'
+  | 'outsideDeliveryArea'
   | 'sessionExpired'
   | 'itemsUnavailable'
   | 'legalAcceptanceRequired'
@@ -204,6 +223,9 @@ export const checkoutMessage: Record<CheckoutError, string> = {
   missingTable: 'Scan your table QR code, or the takeaway code at the counter, before placing an order.',
   tableUnavailable: 'This table is not taking orders right now. Please ask a staff member.',
   takeawayUnavailable: 'Takeaway orders are not being taken right now. Please ask a staff member.',
+  deliveryUnavailable: 'Delivery orders are not being taken right now. Please try again later.',
+  missingAddress: 'Add your delivery address to place the order.',
+  outsideDeliveryArea: 'This address is outside the restaurant\'s delivery area.',
   sessionExpired: 'Your ordering session has ended. Scan the QR code again to continue.',
   itemsUnavailable: 'Some dishes in your cart are no longer available. Please review your cart.',
   legalAcceptanceRequired: 'Please accept the Terms & Conditions and Privacy Policy to place your order.',

@@ -1,5 +1,6 @@
 import {
   BadgePercent,
+  Bike,
   Briefcase,
   ChartColumn,
   ChefHat,
@@ -26,6 +27,7 @@ export type ModuleId =
   | 'dashboard'
   | 'service'
   | 'orders'
+  | 'deliveries'
   | 'kitchen'
   | 'bills'
   | 'menu'
@@ -52,6 +54,7 @@ export const modules: readonly AdminModule[] = [
   { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, permission: 'viewDashboard', hint: 'Today at a glance' },
   { id: 'service', label: 'Service', path: '/service', icon: ConciergeBell, permission: 'serveOrders', hint: 'Ready to serve and your tables' },
   { id: 'orders', label: 'Orders', path: '/orders', icon: ReceiptText, permission: 'viewOrders', hint: 'Live and past orders' },
+  { id: 'deliveries', label: 'Deliveries', path: '/deliveries', icon: Bike, permission: 'viewDeliveries', hint: 'Live delivery board, partners and settings' },
   { id: 'kitchen', label: 'Kitchen', path: '/kitchen', icon: ChefHat, permission: 'manageKitchen', hint: 'Kitchen display' },
   { id: 'bills', label: 'Bills', path: '/bills', icon: FileText, permission: 'viewBills', hint: 'Bills paid at the billing counter, and refunds' },
   { id: 'menu', label: 'Menu', path: '/menu', icon: UtensilsCrossed, permission: 'viewMenu', hint: 'Dishes and categories' },
@@ -76,17 +79,17 @@ export const workspaces: Record<StaffRole, { title: string; icon: LucideIcon; or
   owner: {
     title: 'Owner',
     icon: Crown,
-    order: ['dashboard', 'orders', 'kitchen', 'bills', 'service', 'menu', 'offers', 'tables', 'reports', 'inventory', 'staff', 'settings', 'legal', 'activity'],
+    order: ['dashboard', 'orders', 'deliveries', 'kitchen', 'bills', 'service', 'menu', 'offers', 'tables', 'reports', 'inventory', 'staff', 'settings', 'legal', 'activity'],
   },
   manager: {
     title: 'Operations',
     icon: Briefcase,
-    order: ['dashboard', 'orders', 'kitchen', 'service', 'tables', 'menu', 'offers', 'inventory', 'bills', 'reports', 'activity'],
+    order: ['dashboard', 'orders', 'deliveries', 'kitchen', 'service', 'tables', 'menu', 'offers', 'inventory', 'bills', 'reports', 'activity'],
   },
   // No set order: whatever the owner switched on, in the usual order.
   custom: { title: 'Custom', icon: IdCard, order: [] },
-  cashier: { title: 'Counter', icon: Store, order: ['bills', 'orders', 'tables', 'dashboard'] },
-  kitchen: { title: 'Kitchen', icon: ChefHat, order: ['kitchen', 'orders', 'menu'] },
+  cashier: { title: 'Counter', icon: Store, order: ['bills', 'orders', 'deliveries', 'tables', 'dashboard'] },
+  kitchen: { title: 'Kitchen', icon: ChefHat, order: ['kitchen', 'orders', 'deliveries', 'menu'] },
   waiter: { title: 'Service', icon: ConciergeBell, order: ['service', 'orders', 'tables', 'bills', 'menu'] },
   accountant: { title: 'Finance', icon: Landmark, order: ['dashboard', 'reports', 'bills', 'orders', 'activity'] },
 };

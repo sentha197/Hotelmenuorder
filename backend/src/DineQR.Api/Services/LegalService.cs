@@ -158,7 +158,7 @@ public sealed class LegalService(
             .Where(d => d.Status == LegalDocumentStatus.Published && kinds.Contains(d.Kind))
             .ToListAsync(ct);
         var now = Now;
-        int? tableNumber = OrderTables.IsTakeaway(table) ? null : table;
+        int? tableNumber = OrderTables.IsTable(table) ? table : null;
         foreach (var (item, kind) in items.Zip(kinds))
         {
             var document = published.FirstOrDefault(d => d.Kind == kind);

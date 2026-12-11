@@ -212,6 +212,8 @@ class _SessionCard extends StatelessWidget {
                   Text(
                     switch (table) {
                       null => 'No table selected',
+                      final number when OrderTables.isDelivery(number) =>
+                        'Home delivery',
                       final number when OrderTables.isTakeaway(number) =>
                         'Takeaway order',
                       final number =>
@@ -253,6 +255,9 @@ class _SessionCard extends StatelessWidget {
                           Text(
                             switch (table) {
                               null => 'Scan table QR',
+                              final number
+                                  when OrderTables.isDelivery(number) =>
+                                'Eating in? Scan your table',
                               final number
                                   when OrderTables.isTakeaway(number) =>
                                 'Switch to a table',

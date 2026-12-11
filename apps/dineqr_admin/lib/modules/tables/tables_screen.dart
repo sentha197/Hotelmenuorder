@@ -1,6 +1,7 @@
 import 'package:dineqr_core/dineqr_core.dart';
 import 'package:dineqr_design_system/dineqr_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/admin_session_controller.dart';
@@ -161,9 +162,12 @@ class TablesScreen extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         const _TakeawaySection(),
         const SizedBox(height: AppSpacing.lg),
+        const _DeliverySection(),
+        const SizedBox(height: AppSpacing.lg),
         Text(
           'Guests scan a table\'s QR code to order for that table, and the '
-          'takeaway code to order for collection. The codes identify where an '
+          'takeaway code to order for collection, and the delivery code or link '
+          'to order for delivery. The codes identify where an '
           'order comes from and never give access to this dashboard.',
           style: AppTypography.caption,
         ),
@@ -264,6 +268,114 @@ class _TakeawaySection extends StatelessWidget {
             runSpacing: AppSpacing.sm,
             alignment: WrapAlignment.center,
             children: [
+              SecondaryButton(
+                label: 'Print QR',
+                icon: Icons.print_outlined,
+                expand: false,
+                height: 44,
+                onPressed: () => _pdf(context, settings, share: false),
+              ),
+              SecondaryButton(
+                label: 'Share PDF',
+                icon: Icons.ios_share_rounded,
+                expand: false,
+                height: 44,
+                onPressed: () => _pdf(context, settings, share: true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The restaurant's single delivery code and link, for orders delivered to
+/// an address. Share the link (website, social media, messages) or print
+/// the code for flyers; guests give their address at checkout.
+class _DeliverySection extends StatelessWidget {
+  const _DeliverySection();
+
+  static const _deliveryRow = RestaurantTable(number: OrderTables.delivery);
+
+  Future<void> _pdf(
+    BuildContext context,
+    SettingsController settings, {
+    required bool share,
+  }) => runAdminAction(context, () async {
+    final bytes = await TableQrPdf.build(
+      [_deliveryRow],
+      restaurantName: settings.settings.name,
+      payloadFor: TableQrParser.codeFor,
+      logoPng: await BrandAssets.logoPng(),
+    );
+    await (share
+        ? FileExport.sharePdf(bytes, 'DineQR-delivery-QR.pdf')
+        : FileExport.printPdf(bytes, 'DineQR delivery QR'));
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsController>();
+    final enabled = settings.settings.delivery.enabled;
+    final code = TableQrParser.codeFor(OrderTables.delivery);
+    final isLink = code.startsWith('http');
+    return SectionCard(
+      title: 'Delivery QR code and link',
+      subtitle:
+          'One code for home delivery. Guests who open it order for delivery '
+          'and track their partner live. Delivery is switched on and off in '
+          'Deliveries › Settings.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            enabled
+                ? 'Delivery orders are open.'
+                : 'Delivery orders are switched off: the code says so to '
+                      'guests.',
+            style: AppTypography.caption.copyWith(
+              color: enabled ? AppColors.success : AppColors.warning,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Center(
+            child: Opacity(
+              opacity: enabled ? 1 : 0.35,
+              child: TableQrCode(
+                payload: code,
+                size: 180,
+                semanticLabel: 'Delivery order QR code',
+              ),
+            ),
+          ),
+          if (isLink) ...[
+            const SizedBox(height: AppSpacing.sm),
+            SelectableText(
+              code,
+              textAlign: TextAlign.center,
+              style: AppTypography.label,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            alignment: WrapAlignment.center,
+            children: [
+              if (isLink)
+                SecondaryButton(
+                  label: 'Copy link',
+                  icon: Icons.link_rounded,
+                  expand: false,
+                  height: 44,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: code));
+                    if (context.mounted) {
+                      showAppSnackBar(context, 'Delivery link copied.');
+                    }
+                  },
+                ),
               SecondaryButton(
                 label: 'Print QR',
                 icon: Icons.print_outlined,

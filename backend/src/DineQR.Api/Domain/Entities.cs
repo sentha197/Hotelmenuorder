@@ -369,6 +369,10 @@ public class Order
     public List<OrderLine> Lines { get; set; } = [];
     public List<OrderStatusChange> History { get; set; } = [];
     public Invoice? Invoice { get; set; }
+
+    /// The address and progress of a delivery order (null for dine-in and
+    /// takeaway).
+    public OrderDelivery? Delivery { get; set; }
 }
 
 /// One ordered dish, frozen at checkout.

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace DineQR.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -33,6 +33,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<DeliveryPartner> DeliveryPartners => Set<DeliveryPartner>();
+    public DbSet<DeliveryPartnerSession> DeliveryPartnerSessions => Set<DeliveryPartnerSession>();
+    public DbSet<DeliveryOtpChallenge> DeliveryOtpChallenges => Set<DeliveryOtpChallenge>();
+    public DbSet<DeliverySettings> DeliverySettings => Set<DeliverySettings>();
+    public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
+    public DbSet<OrderDeliveryAssignment> DeliveryAssignments => Set<OrderDeliveryAssignment>();
+    public DbSet<OrderDeliveryStatusChange> DeliveryStatusChanges => Set<OrderDeliveryStatusChange>();
+    public DbSet<DeliveryTrackingSession> TrackingSessions => Set<DeliveryTrackingSession>();
+    public DbSet<DeliveryPartnerLocation> PartnerLocations => Set<DeliveryPartnerLocation>();
+    public DbSet<DeliveryMessage> DeliveryMessages => Set<DeliveryMessage>();
 
     public const string OrderSequence = "order_number_seq";
     public const string InvoiceSequence = "invoice_number_seq";
@@ -404,6 +414,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<InventoryItem>().WithMany().HasForeignKey(m => m.ItemId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        ConfigureDelivery(b);
 
         ApplyConventions(b);
     }

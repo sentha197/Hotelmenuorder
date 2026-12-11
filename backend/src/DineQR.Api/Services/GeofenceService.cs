@@ -131,7 +131,9 @@ public sealed class GeofenceService(
         db.Geofences.AsNoTracking().FirstOrDefaultAsync(g => g.SettingsId == settingsId, ct);
 
     private static bool Covers(RestaurantGeofence? area, int table) =>
-        area is { Enabled: true } && (!OrderTables.IsTakeaway(table) || area.ApplyToTakeaway);
+        // Never delivery: those customers order from home.
+        area is { Enabled: true } && !OrderTables.IsDelivery(table) &&
+        (!OrderTables.IsTakeaway(table) || area.ApplyToTakeaway);
 
     /// What guests are told (with the public settings).
     public async Task<DineInLocationDto> PublicAsync(CancellationToken ct)

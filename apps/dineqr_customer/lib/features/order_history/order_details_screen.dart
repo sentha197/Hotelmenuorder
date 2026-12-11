@@ -87,7 +87,10 @@ class OrderDetailsScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.lg),
                   FadeSlideIn(
                     index: 3,
-                    child: PayAtCounterNotice(total: order.bill.total),
+                    child: PayAtCounterNotice(
+                      total: order.bill.total,
+                      message: PayAtCounter.reminderFor(order),
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),

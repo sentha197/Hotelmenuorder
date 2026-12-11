@@ -136,6 +136,452 @@ namespace DineQR.Api.Data.Migrations
                     b.ToTable("authorized_networks", (string)null);
                 });
 
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("sender");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("sender_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_messages");
+
+                    b.HasIndex("OrderId", "CreatedAt")
+                        .HasDatabaseName("ix_delivery_messages_order_id_created_at");
+
+                    b.ToTable("delivery_messages", (string)null);
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryOtpChallenge", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("phone_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_otp_challenges");
+
+                    b.HasIndex("PhoneNumber", "CreatedAt")
+                        .HasDatabaseName("ix_delivery_otp_challenges_phone_number_created_at");
+
+                    b.ToTable("delivery_otp_challenges", (string)null);
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryPartner", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("created_by_name");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_available");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_verified");
+
+                    b.Property<double?>("LastAccuracy")
+                        .HasColumnType("double precision")
+                        .HasColumnName("last_accuracy");
+
+                    b.Property<double?>("LastLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("last_latitude");
+
+                    b.Property<DateTime?>("LastLocationAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_location_at");
+
+                    b.Property<double?>("LastLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("last_longitude");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("phone_number");
+
+                    b.Property<string>("ProfileImage")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("profile_image");
+
+                    b.Property<int>("RatingCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating_count");
+
+                    b.Property<int>("RatingTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating_total");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VehicleNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("vehicle_number");
+
+                    b.Property<string>("VehicleType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("vehicle_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_partners");
+
+                    b.HasIndex("PhoneNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_delivery_partners_phone_number");
+
+                    b.HasIndex("IsAvailable", "IsVerified", "IsActive")
+                        .HasDatabaseName("ix_delivery_partners_is_available_is_verified_is_active");
+
+                    b.ToTable("delivery_partners", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_partners_phone", "phone_number ~ '^\\+[1-9][0-9]{7,14}$'");
+
+                            t.HasCheckConstraint("ck_delivery_partners_rating", "rating_total >= 0 and rating_count >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryPartnerLocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<double>("Accuracy")
+                        .HasColumnType("double precision")
+                        .HasColumnName("accuracy");
+
+                    b.Property<double?>("Heading")
+                        .HasColumnType("double precision")
+                        .HasColumnName("heading");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("OrderId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("PartnerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<double?>("Speed")
+                        .HasColumnType("double precision")
+                        .HasColumnName("speed");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_partner_locations");
+
+                    b.HasIndex("RecordedAt")
+                        .HasDatabaseName("ix_delivery_partner_locations_recorded_at");
+
+                    b.HasIndex("OrderId", "RecordedAt")
+                        .HasDatabaseName("ix_delivery_partner_locations_order_id_recorded_at");
+
+                    b.HasIndex("PartnerId", "RecordedAt")
+                        .HasDatabaseName("ix_delivery_partner_locations_partner_id_recorded_at");
+
+                    b.ToTable("delivery_partner_locations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_partner_locations_point", "latitude between -90 and 90 and longitude between -180 and 180 and accuracy >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryPartnerSession", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<long>("PartnerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<DateTime>("SessionExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("session_expires_at");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_partner_sessions");
+
+                    b.HasIndex("PartnerId")
+                        .HasDatabaseName("ix_delivery_partner_sessions_partner_id");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_delivery_partner_sessions_session_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_delivery_partner_sessions_token_hash");
+
+                    b.ToTable("delivery_partner_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliverySettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AssignmentRadiusMeters")
+                        .HasColumnType("integer")
+                        .HasColumnName("assignment_radius_meters");
+
+                    b.Property<bool>("AutoAssign")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_assign");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<int>("MaxDistanceMeters")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_distance_meters");
+
+                    b.Property<int>("OfferTimeoutSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("offer_timeout_seconds");
+
+                    b.Property<decimal>("PartnerBasePayPaise")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("partner_base_pay");
+
+                    b.Property<decimal>("PartnerPerKmPaise")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("partner_per_km");
+
+                    b.Property<double?>("PickupLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_latitude");
+
+                    b.Property<double?>("PickupLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_longitude");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("updated_by_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_settings");
+
+                    b.ToTable("delivery_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_settings_ranges", "max_distance_meters between 500 and 50000 and assignment_radius_meters between 500 and 50000 and offer_timeout_seconds between 20 and 600");
+
+                            t.HasCheckConstraint("ck_delivery_settings_singleton", "id = 1");
+                        });
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryTrackingSession", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("EndReason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("end_reason");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime?>("LastLocationAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_location_at");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("PartnerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_tracking_sessions");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tracking_sessions_one_active_per_order")
+                        .HasFilter("is_active");
+
+                    b.HasIndex("PartnerId", "IsActive")
+                        .HasDatabaseName("ix_delivery_tracking_sessions_partner_id_is_active");
+
+                    b.ToTable("delivery_tracking_sessions", (string)null);
+                });
+
             modelBuilder.Entity("DineQR.Api.Domain.DiscountOffer", b =>
                 {
                     b.Property<string>("Code")
@@ -977,6 +1423,296 @@ namespace DineQR.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_orders_total", "total >= 0");
                         });
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDelivery", b =>
+                {
+                    b.Property<string>("OrderId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTime?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("CollectedMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("collected_method");
+
+                    b.Property<decimal?>("CollectedPaise")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("collected");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("customer_name");
+
+                    b.Property<string>("CustomerPhone")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("customer_phone");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<int>("DistanceMeters")
+                        .HasColumnType("integer")
+                        .HasColumnName("distance_meters");
+
+                    b.Property<int>("HandoverAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("handover_attempts");
+
+                    b.Property<string>("HandoverCode")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("handover_code");
+
+                    b.Property<string>("Landmark")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("landmark");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<DateTime?>("NoPartnerSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("no_partner_since");
+
+                    b.Property<long?>("PartnerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("partner_id");
+
+                    b.Property<decimal?>("PartnerPayPaise")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("partner_pay");
+
+                    b.Property<int?>("PartnerRating")
+                        .HasColumnType("integer")
+                        .HasColumnName("partner_rating");
+
+                    b.Property<string>("PartnerRatingComment")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("partner_rating_comment");
+
+                    b.Property<DateTime?>("PickedUpAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("picked_up_at");
+
+                    b.Property<double>("PickupLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_latitude");
+
+                    b.Property<double>("PickupLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_longitude");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("OrderId")
+                        .HasName("pk_order_deliveries");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_order_deliveries_open")
+                        .HasFilter("status not in ('delivered', 'cancelled')");
+
+                    b.HasIndex("PartnerId", "DeliveredAt")
+                        .HasDatabaseName("ix_order_deliveries_partner_id_delivered_at");
+
+                    b.ToTable("order_deliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_order_deliveries_point", "latitude between -90 and 90 and longitude between -180 and 180");
+
+                            t.HasCheckConstraint("ck_order_deliveries_rating", "partner_rating is null or partner_rating between 1 and 5");
+                        });
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDeliveryAssignment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<DateTime?>("ArrivedAtCustomerAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arrived_at_customer_at");
+
+                    b.Property<DateTime?>("ArrivedAtRestaurantAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arrived_at_restaurant_at");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("AssignedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("assigned_by_name");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_automatic");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("PartnerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateTime?>("PickedUpAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("picked_up_at");
+
+                    b.Property<string>("Remarks")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remarks");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_delivery_assignments");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_assignments_one_live_per_order")
+                        .HasFilter("status in ('offered', 'accepted')");
+
+                    b.HasIndex("PartnerId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_assignments_one_live_per_partner")
+                        .HasFilter("status in ('offered', 'accepted')");
+
+                    b.HasIndex("PartnerId", "DeliveredAt")
+                        .HasDatabaseName("ix_order_delivery_assignments_partner_id_delivered_at");
+
+                    b.HasIndex("Status", "ExpiresAt")
+                        .HasDatabaseName("ix_order_delivery_assignments_status_expires_at");
+
+                    b.ToTable("order_delivery_assignments", (string)null);
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDeliveryStatusChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Remarks")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_delivery_status_history");
+
+                    b.HasIndex("OrderId", "UpdatedAt")
+                        .HasDatabaseName("ix_order_delivery_status_history_order_id_updated_at");
+
+                    b.ToTable("order_delivery_status_history", (string)null);
                 });
 
             modelBuilder.Entity("DineQR.Api.Domain.OrderLine", b =>
@@ -1993,6 +2729,71 @@ namespace DineQR.Api.Data.Migrations
                         .HasConstraintName("fk_authorized_networks_restaurant_settings_settings_id");
                 });
 
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryMessage", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_messages_orders_order_id");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryPartnerLocation", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_delivery_partner_locations_orders_order_id");
+
+                    b.HasOne("DineQR.Api.Domain.DeliveryPartner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_partner_locations_delivery_partners_partner_id");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryPartnerSession", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.DeliveryPartner", "Partner")
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_partner_sessions_delivery_partners_partner_id");
+
+                    b.Navigation("Partner");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliverySettings", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.RestaurantSettings", null)
+                        .WithOne()
+                        .HasForeignKey("DineQR.Api.Domain.DeliverySettings", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_settings_restaurant_settings_id");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.DeliveryTrackingSession", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_tracking_sessions_orders_order_id");
+
+                    b.HasOne("DineQR.Api.Domain.DeliveryPartner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_tracking_sessions_delivery_partners_partner_id");
+                });
+
             modelBuilder.Entity("DineQR.Api.Domain.GuestSession", b =>
                 {
                     b.HasOne("DineQR.Api.Domain.RestaurantSettings", null)
@@ -2087,6 +2888,55 @@ namespace DineQR.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_menu_item_portions_menu_items_item_id");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDelivery", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.Order", "Order")
+                        .WithOne("Delivery")
+                        .HasForeignKey("DineQR.Api.Domain.OrderDelivery", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_deliveries_orders_order_id");
+
+                    b.HasOne("DineQR.Api.Domain.DeliveryPartner", "Partner")
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_order_deliveries_delivery_partners_partner_id");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Partner");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDeliveryAssignment", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.OrderDelivery", null)
+                        .WithMany("Assignments")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_delivery_assignments_order_deliveries_order_id");
+
+                    b.HasOne("DineQR.Api.Domain.DeliveryPartner", "Partner")
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_delivery_assignments_delivery_partners_partner_id");
+
+                    b.Navigation("Partner");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDeliveryStatusChange", b =>
+                {
+                    b.HasOne("DineQR.Api.Domain.OrderDelivery", null)
+                        .WithMany("History")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_delivery_status_history_order_deliveries_order_id");
                 });
 
             modelBuilder.Entity("DineQR.Api.Domain.OrderLine", b =>
@@ -2216,11 +3066,20 @@ namespace DineQR.Api.Data.Migrations
 
             modelBuilder.Entity("DineQR.Api.Domain.Order", b =>
                 {
+                    b.Navigation("Delivery");
+
                     b.Navigation("History");
 
                     b.Navigation("Invoice");
 
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("DineQR.Api.Domain.OrderDelivery", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("History");
                 });
 
             modelBuilder.Entity("DineQR.Api.Domain.Promotion", b =>

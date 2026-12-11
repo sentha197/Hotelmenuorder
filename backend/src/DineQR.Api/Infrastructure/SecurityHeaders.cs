@@ -22,13 +22,16 @@ public static class SecurityHeaders
         "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; " +
         "font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'";
 
-    // The customer web app: the API and live updates on this same host.
-    private const string CustomerPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data: blob: https:; connect-src 'self'; " + Common;
-
-    // The admin web app: as above, plus the optional Google Maps picker.
     private const string Maps = "https://*.googleapis.com https://*.gstatic.com https://*.google.com";
+
+    // The customer web app (and its partner pages): the API and live updates
+    // on this same host, plus Google Maps for delivery tracking, the delivery
+    // address picker and the partner's navigation map.
+    private const string CustomerPolicy =
+        "default-src 'self'; script-src 'self' " + Maps + "; style-src 'self' 'unsafe-inline' " + Maps + "; " +
+        "img-src 'self' data: blob: https:; connect-src 'self' " + Maps + "; " + Common;
+
+    // The admin web app: the same, for its location picker and delivery map.
 
     private const string AdminPolicy =
         "default-src 'self'; script-src 'self' " + Maps + "; style-src 'self' 'unsafe-inline' " + Maps + "; " +

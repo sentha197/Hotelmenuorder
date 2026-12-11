@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/delivery.dart';
 import '../models/geofence.dart';
 import '../models/order_feedback.dart';
 import '../models/order_status.dart';
@@ -27,6 +28,12 @@ enum CheckoutError {
   takeawayUnavailable(
     'Takeaway orders are not being taken right now. Please ask a staff member.',
   ),
+  deliveryUnavailable(
+    'Delivery orders are not being taken right now. Please call the restaurant.',
+  ),
+
+  /// A delivery order without where it goes.
+  missingAddress('Add the delivery address before placing the order.'),
 
   /// The guest's session with the server ended (it lasts a few hours), so
   /// the code has to be scanned again.
@@ -153,13 +160,15 @@ class OrderController extends ChangeNotifier {
   /// only after the order was created. Repeated calls while an order is being
   /// placed are rejected. Staff orders need [Permission.createOrders].
   ///
-  /// [tableNumber] is the table, or [OrderTables.takeaway] for an order
-  /// collected at the counter.
+  /// [tableNumber] is the table, [OrderTables.takeaway] for an order
+  /// collected at the counter, or [OrderTables.delivery] with [delivery]
+  /// saying where it goes.
   Future<RestaurantOrder> placeOrder({
     required CartController cart,
     required int? tableNumber,
     OrderSource source = OrderSource.guest,
     GuestPosition? location,
+    DeliveryAddress? delivery,
   }) async {
     if (source == OrderSource.staff) {
       _requireGuard().require(Permission.createOrders);
@@ -173,8 +182,13 @@ class OrderController extends ChangeNotifier {
       throw CheckoutException(
         OrderTables.isTakeaway(tableNumber)
             ? CheckoutError.takeawayUnavailable
+            : OrderTables.isDelivery(tableNumber)
+            ? CheckoutError.deliveryUnavailable
             : CheckoutError.tableUnavailable,
       );
+    }
+    if (OrderTables.isDelivery(tableNumber) && delivery == null) {
+      throw const CheckoutException(CheckoutError.missingAddress);
     }
     if (cart.isEmpty) throw const CheckoutException(CheckoutError.emptyCart);
     if (cart.unavailableLines.isNotEmpty) {
@@ -199,6 +213,7 @@ class OrderController extends ChangeNotifier {
         requestLines,
         offerCode,
         instructions,
+        delivery?.toJson(),
       ]);
       if (signature != _pendingSignature) {
         _pendingSignature = signature;
@@ -220,6 +235,7 @@ class OrderController extends ChangeNotifier {
           idempotencyKey: _pendingKey!,
           offerCode: offerCode,
           location: location,
+          delivery: delivery,
         ),
       );
       final order = await _repository.submitOrder(draft);

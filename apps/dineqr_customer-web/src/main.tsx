@@ -7,6 +7,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/pages.css';
 import './styles/system.css';
+import './styles/delivery.css';
 
 startTheme();
 

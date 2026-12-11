@@ -1,5 +1,6 @@
 import '../utils/currency.dart';
 import 'billing.dart';
+import 'delivery.dart';
 import 'discount_offer.dart';
 import 'geofence.dart';
 import 'network_access.dart';
@@ -28,6 +29,7 @@ class RestaurantSettings {
     this.currencyCode = 'INR',
     this.wifi = DineInWifi.off,
     this.location = DineInLocation.off,
+    this.delivery = PublicDelivery.off,
   });
 
   factory RestaurantSettings.fromJson(Map<String, dynamic> json) {
@@ -59,6 +61,9 @@ class RestaurantSettings {
       wifi: DineInWifi.fromJson(json['wifi'] as Map<String, dynamic>?),
       location: DineInLocation.fromJson(
         json['location'] as Map<String, dynamic>?,
+      ),
+      delivery: PublicDelivery.fromJson(
+        json['delivery'] as Map<String, dynamic>?,
       ),
     );
   }
@@ -106,6 +111,10 @@ class RestaurantSettings {
   /// The GPS ordering area as guests see it (read only: staff change it
   /// with [GeofenceSettings]).
   final DineInLocation location;
+
+  /// Delivery as guests see it (read only: staff change it with
+  /// [DeliverySettings]).
+  final PublicDelivery delivery;
 
   final String receiptFooter;
 
@@ -177,6 +186,7 @@ class RestaurantSettings {
     String? currencyCode,
     DineInWifi? wifi,
     DineInLocation? location,
+    PublicDelivery? delivery,
   }) => RestaurantSettings(
     name: name ?? this.name,
     phone: phone ?? this.phone,
@@ -198,6 +208,7 @@ class RestaurantSettings {
     currencyCode: currencyCode ?? this.currencyCode,
     wifi: wifi ?? this.wifi,
     location: location ?? this.location,
+    delivery: delivery ?? this.delivery,
   );
 
   Map<String, dynamic> toJson() => {
@@ -222,6 +233,7 @@ class RestaurantSettings {
     'currency': currencyCode,
     'wifi': wifi.toJson(),
     'location': location.toJson(),
+    'delivery': delivery.toJson(),
   };
 }
 

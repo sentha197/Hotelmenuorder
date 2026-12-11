@@ -22,7 +22,12 @@ enum Permission {
   manageInventory('Manage inventory'),
   manageStaff('Manage staff and roles'),
   manageSettings('Change restaurant settings'),
-  viewAuditLog('View activity log');
+  viewAuditLog('View activity log'),
+  viewDeliveries('View deliveries and delivery partners'),
+  manageDeliveries(
+    'Assign deliveries and manage delivery partners',
+    requires: Permission.viewDeliveries,
+  );
 
   const Permission(this.label, {this.requires});
 
@@ -106,6 +111,8 @@ enum StaffRole {
       Permission.viewReports,
       Permission.manageInventory,
       Permission.viewAuditLog,
+      Permission.viewDeliveries,
+      Permission.manageDeliveries,
     },
     StaffRole.cashier => const {
       Permission.viewDashboard,
@@ -115,11 +122,14 @@ enum StaffRole {
       Permission.viewBills,
       Permission.collectPayments,
       Permission.viewTables,
+      Permission.viewDeliveries,
+      Permission.manageDeliveries,
     },
     StaffRole.kitchen => const {
       Permission.viewOrders,
       Permission.manageKitchen,
       Permission.viewMenu,
+      Permission.viewDeliveries,
     },
     StaffRole.waiter => const {
       Permission.viewOrders,

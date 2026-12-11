@@ -81,6 +81,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["ImageStorage__MaxBytes"] = MaxUploadBytes.ToString(),
             // Low, so the "too many pixels" case needs only a few megapixels.
             ["ImageStorage__MaxSourcePixels"] = MaxUploadPixels.ToString(),
+            // The delivery tests run the dispatcher themselves.
+            ["Delivery__DispatchIntervalSeconds"] = "60",
         };
         foreach (var (key, value) in settings) Environment.SetEnvironmentVariable(key, value);
         builder.UseEnvironment("Testing");
@@ -88,6 +90,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             // Lets a test say which public address a request comes from.
             services.AddTransient<IStartupFilter, TestClientAddressFilter>();
+            // Sign-in codes are captured instead of sent by SMS.
+            services.RemoveAll<DineQR.Api.Services.Delivery.ISmsSender>();
+            services.AddSingleton<TestSms>();
+            services.AddSingleton<DineQR.Api.Services.Delivery.ISmsSender>(sp => sp.GetRequiredService<TestSms>());
         });
     }
 
@@ -252,4 +258,19 @@ public static class HttpTestExtensions
         client.PostAsJsonAsync(url, body, Json.Options);
 
     public static string Key() => Guid.NewGuid().ToString("N");
+}
+
+/// Keeps the last sign-in code sent to each number (tests read it there).
+public sealed class TestSms : DineQR.Api.Services.Delivery.ISmsSender
+{
+    public ConcurrentDictionary<string, string> Codes { get; } = new();
+
+    public bool CanSend => true;
+    public bool CanSignIn => true;
+
+    public Task SendOtpAsync(string phoneE164, string code, CancellationToken ct)
+    {
+        Codes[phoneE164] = code;
+        return Task.CompletedTask;
+    }
 }

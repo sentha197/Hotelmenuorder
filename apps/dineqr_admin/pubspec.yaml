@@ -15,6 +15,9 @@ dependencies:
     path: ../../packages/dineqr_core
   dineqr_design_system:
     path: ../../packages/dineqr_design_system
+  # The live delivery map, location picker and partner widgets.
+  dineqr_delivery_ui:
+    path: ../../packages/dineqr_delivery_ui
 
   # State management.
   provider: ^6.1.5+1
@@ -37,6 +40,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # MockClient for API-level widget tests.
+  http: ^1.6.0
   flutter_lints: ^6.0.0
 
 flutter:

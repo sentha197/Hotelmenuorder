@@ -1,12 +1,13 @@
 /// How an order is collected.
 ///
-/// Both modes are the same order with the same pricing and kitchen flow; the
-/// only difference is whether a table is involved. An order carries its type
-/// in its table number rather than a separate field, so one list of orders
-/// serves both (see [OrderTables]).
+/// Every mode is the same order with the same pricing and kitchen flow; the
+/// difference is whether a table is involved, or a delivery address. An
+/// order carries its type in its table number rather than a separate field,
+/// so one list of orders serves all of them (see [OrderTables]).
 enum OrderType {
   dineIn('Dine-in', 'Eating in at a table'),
-  takeaway('Takeaway', 'Collected at the counter');
+  takeaway('Takeaway', 'Collected at the counter'),
+  delivery('Delivery', 'Delivered to your door');
 
   const OrderType(this.label, this.description);
 
@@ -14,6 +15,8 @@ enum OrderType {
   final String description;
 
   bool get isTakeaway => this == OrderType.takeaway;
+
+  bool get isDelivery => this == OrderType.delivery;
 }
 
 abstract final class OrderTables {
@@ -22,19 +25,36 @@ abstract final class OrderTables {
   /// the server.
   static const takeaway = 0;
 
+  /// Table number of a delivery order (`OrderTables.Delivery` on the
+  /// server).
+  static const delivery = -1;
+
   static bool isTakeaway(int table) => table == takeaway;
 
-  static OrderType typeOf(int table) =>
-      isTakeaway(table) ? OrderType.takeaway : OrderType.dineIn;
+  static bool isDelivery(int table) => table == delivery;
 
-  /// How the table is shown on tickets, bills and order lists: `Table 07`
-  /// or `Takeaway`.
-  static String label(int table) => isTakeaway(table)
+  /// Whether [table] is a real table (not takeaway or delivery).
+  static bool isTable(int table) => table > 0;
+
+  static OrderType typeOf(int table) => isDelivery(table)
+      ? OrderType.delivery
+      : isTakeaway(table)
+      ? OrderType.takeaway
+      : OrderType.dineIn;
+
+  /// How the table is shown on tickets, bills and order lists: `Table 07`,
+  /// `Takeaway` or `Delivery`.
+  static String label(int table) => isDelivery(table)
+      ? 'Delivery'
+      : isTakeaway(table)
       ? 'Takeaway'
       : 'Table ${table.toString().padLeft(2, '0')}';
 
-  /// For places already headed "Table" (report columns, badges): `07`, or
-  /// `Takeaway`.
-  static String shortLabel(int table) =>
-      isTakeaway(table) ? 'Takeaway' : table.toString().padLeft(2, '0');
+  /// For places already headed "Table" (report columns, badges): `07`,
+  /// `Takeaway` or `Delivery`.
+  static String shortLabel(int table) => isDelivery(table)
+      ? 'Delivery'
+      : isTakeaway(table)
+      ? 'Takeaway'
+      : table.toString().padLeft(2, '0');
 }

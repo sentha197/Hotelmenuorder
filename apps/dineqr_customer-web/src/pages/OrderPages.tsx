@@ -10,7 +10,8 @@ import { FeedbackSheet, PayAtCounterCard, TrackingTimeline } from '../components
 import { AppBar, BrandPanel, Button, Card, Confetti, DemoTag, EmptyState, FadeIn, IconButton, IconHalo, MaskedText, StarRow, SuccessEmblem, VegIndicator } from '../components/ui';
 import { Currency } from '../core/money';
 import { lineTotal, OrderStatuses, type RestaurantOrder } from '../core/orders';
-import { PAY_AT_COUNTER } from '../core/payAtCounter';
+import { paymentWordsFor } from '../core/payAtCounter';
+import { DeliveryTrackingView } from './DeliveryTracking';
 import { AppFormat } from '../core/time';
 import { paths } from '../routes/paths';
 import { useApp } from '../state/app';
@@ -62,7 +63,9 @@ export function OrderPlacedPage() {
         </h1>
         <FadeIn index={4}>
           <p className="t-secondary t-center" style={{ marginTop: 12 }}>
-            {order.isTakeaway
+            {order.isDelivery
+              ? 'Your order has been sent to the kitchen. Follow it live, from the kitchen to your door.'
+              : order.isTakeaway
               ? 'Your order has been sent to the kitchen. Follow its progress and collect it at the counter when it’s ready.'
               : 'Your order has been sent to the kitchen. Follow its progress and we will serve it at your table.'}
           </p>
@@ -81,7 +84,11 @@ export function OrderPlacedPage() {
               {AppFormat.orderNumber(order.id)}
             </motion.span>
             <div className="placed__stats">
-              <Stat icon={order.isTakeaway ? <ShoppingBag size={iconSize.md} /> : <UtensilsCrossed size={iconSize.md} />} label={order.isTakeaway ? 'At the counter' : 'Table'} value={order.isTakeaway ? 'Takeaway' : AppFormat.table(order.tableNumber)} />
+              <Stat
+                icon={order.isDelivery ? <Bike size={iconSize.md} /> : order.isTakeaway ? <ShoppingBag size={iconSize.md} /> : <UtensilsCrossed size={iconSize.md} />}
+                label={order.isDelivery ? 'To your door' : order.isTakeaway ? 'At the counter' : 'Table'}
+                value={order.isDelivery ? 'Delivery' : order.isTakeaway ? 'Takeaway' : AppFormat.table(order.tableNumber)}
+              />
               <Stat icon={<Layers size={iconSize.md} />} label="Items" value={`${order.itemCount}`} />
               <Stat icon={<Store size={iconSize.md} />} label="Total bill" value={Currency.format(order.bill.total)} />
             </div>
@@ -94,7 +101,7 @@ export function OrderPlacedPage() {
           </BrandPanel>
         </FadeIn>
         <FadeIn index={6}>
-          <PayAtCounterCard total={order.bill.total} message={PAY_AT_COUNTER.placedMessage} />
+          <PayAtCounterCard total={order.bill.total} message={paymentWordsFor(order).placedMessage} />
         </FadeIn>
         <FadeIn index={7}>
           <Card aria-label="Your order">
@@ -147,6 +154,15 @@ export function TrackingPage() {
   const { orders } = useApp();
   useStore(orders);
   const { orderId = '' } = useParams();
+  const order = orders.byId(orderId);
+  if (order?.isDelivery) return <DeliveryTrackingView order={order} />;
+  return <KitchenTracking orderId={orderId} />;
+}
+
+/** Dine-in and takeaway: the kitchen's progress. */
+function KitchenTracking({ orderId }: { orderId: string }) {
+  const { orders } = useApp();
+  useStore(orders);
   const order = orders.byId(orderId);
   const [rating, setRating] = useState(false);
   const lastStatus = useRef(order?.status);
@@ -402,7 +418,7 @@ function OrderCard({ order, onRate }: { order: RestaurantOrder; onRate: () => vo
       </div>
       {!order.isCancelled && (
         <p className="t-caption row" style={{ marginTop: 6, gap: 6 }}>
-          <Store size={iconSize.sm} aria-hidden /> {PAY_AT_COUNTER.reminder}
+          <Store size={iconSize.sm} aria-hidden /> {paymentWordsFor(order).reminder}
         </p>
       )}
       {order.feedback && (

@@ -1,4 +1,4 @@
-import { TAKEAWAY_TABLE } from './orders';
+import { DELIVERY_TABLE, TAKEAWAY_TABLE } from './orders';
 
 /**
  * DineQR table codes.
@@ -8,6 +8,8 @@ import { TAKEAWAY_TABLE } from './orders';
  *   (plus the legacy `BITEANDDINE:TABLE:05`, `DINEQR:PARCEL`,
  *   `BITEANDDINE:PARCEL`), which only the apps' own scanners understand;
  * - a link to this web app, `https://<site>/t/05` or `https://<site>/takeaway`,
+ * Home delivery has one restaurant-wide code too: `DINEQR:DELIVERY`, or the
+ * link `https://<site>/delivery` (shared on flyers, WhatsApp, social media).
  *   which a phone camera or Google Lens opens straight in the browser.
  *
  * A table's printed code also carries its card key (`DINEQR:TABLE:05:<key>`,
@@ -25,7 +27,8 @@ export type QrError =
   | 'foreignLink'
   | 'invalidTable'
   | 'tableInactive'
-  | 'takeawayUnavailable';
+  | 'takeawayUnavailable'
+  | 'deliveryUnavailable';
 
 export const qrErrorMessage: Record<QrError, string> = {
   empty: 'No QR code content was found.',
@@ -34,15 +37,18 @@ export const qrErrorMessage: Record<QrError, string> = {
   invalidTable: 'This QR code points to a table that does not exist.',
   tableInactive: 'This table is not taking orders right now. Please ask a staff member.',
   takeawayUnavailable: 'Takeaway orders are not being taken right now. Please ask a staff member.',
+  deliveryUnavailable: 'Delivery orders are not being taken right now. Please try again later.',
 };
 
 export type QrResult =
   | { kind: 'table'; table: number; key?: string }
   | { kind: 'takeaway' }
+  | { kind: 'delivery' }
   | { kind: 'invalid'; error: QrError };
 
 export const PAYLOAD_PREFIX = 'DINEQR:TABLE:';
 export const TAKEAWAY_PAYLOAD = 'DINEQR:TAKEAWAY';
+export const DELIVERY_PAYLOAD = 'DINEQR:DELIVERY';
 const legacyPrefixes = ['BITEANDDINE:TABLE:'];
 const legacyTakeaway = ['DINEQR:PARCEL', 'BITEANDDINE:PARCEL'];
 
@@ -52,6 +58,7 @@ export const MAX_TABLE_WITHOUT_CONFIG = 30;
 /** Paths of the web form, relative to where the app is served. */
 const tablePath = /^\/t\/(\d{1,3})\/?$/i;
 const takeawayPath = /^\/takeaway\/?$/i;
+const deliveryPath = /^\/delivery\/?$/i;
 
 export interface QrContext {
   /** Origins whose links count as DineQR links (the site's own, at least). */
@@ -62,6 +69,8 @@ export interface QrContext {
   tableActive?: (table: number) => boolean;
   /** Defaults to false: a takeaway code is refused unless the setting says so. */
   takeawayEnabled?: boolean;
+  /** Defaults to false: the delivery code is refused unless delivery is on. */
+  deliveryEnabled?: boolean;
 }
 
 /** A table card key: hex, as the server prints it. */
@@ -70,6 +79,7 @@ export const isTableKey = (value: string | null | undefined): value is string =>
 /** The canonical payload the server's `/guest/sessions` accepts, with the card key when known. */
 export function payloadFor(table: number, key?: string | null): string {
   if (table === TAKEAWAY_TABLE) return TAKEAWAY_PAYLOAD;
+  if (table === DELIVERY_TABLE) return DELIVERY_PAYLOAD;
   return `${PAYLOAD_PREFIX}${table.toString().padStart(2, '0')}${isTableKey(key) ? `:${key}` : ''}`;
 }
 
@@ -77,19 +87,24 @@ export function payloadFor(table: number, key?: string | null): string {
 export function linkFor(table: number, origin: string, basePath = '/', key?: string | null): string {
   const base = `${origin.replace(/\/+$/, '')}${normalizeBase(basePath)}`;
   if (table === TAKEAWAY_TABLE) return `${base}takeaway`;
+  if (table === DELIVERY_TABLE) return `${base}delivery`;
   return `${base}t/${table.toString().padStart(2, '0')}${isTableKey(key) ? `?k=${key}` : ''}`;
 }
 
 const normalizeBase = (basePath: string) => `/${basePath.replace(/^\/+|\/+$/g, '')}/`.replace('//', '/');
 
 /** A path inside the app (`/t/05`), after removing [basePath]. */
-export function routeFromPath(pathname: string, basePath = '/'): { kind: 'table'; table: number } | { kind: 'takeaway' } | null {
+export function routeFromPath(
+  pathname: string,
+  basePath = '/',
+): { kind: 'table'; table: number } | { kind: 'takeaway' } | { kind: 'delivery' } | null {
   const base = normalizeBase(basePath);
   let path = pathname;
   if (base !== '/' && path.toLowerCase().startsWith(base.toLowerCase())) path = path.slice(base.length - 1);
   const table = tablePath.exec(path);
   if (table) return { kind: 'table', table: Number(table[1]) };
   if (takeawayPath.test(path)) return { kind: 'takeaway' };
+  if (deliveryPath.test(path)) return { kind: 'delivery' };
   return null;
 }
 
@@ -116,6 +131,7 @@ export function toPayload(raw: string | null | undefined, ctx: Pick<QrContext, '
   const route = routeFromPath(url.pathname, ctx.basePath);
   if (!route) return { error: 'unrecognized' };
   if (route.kind === 'takeaway') return { payload: TAKEAWAY_PAYLOAD };
+  if (route.kind === 'delivery') return { payload: DELIVERY_PAYLOAD };
   const key = url.searchParams.get('k');
   return { payload: `${PAYLOAD_PREFIX}${route.table}${isTableKey(key) ? `:${key}` : ''}` };
 }
@@ -129,6 +145,9 @@ export function parseTableQr(raw: string | null | undefined, ctx: QrContext): Qr
 
   if (upper === TAKEAWAY_PAYLOAD || legacyTakeaway.includes(upper)) {
     return ctx.takeawayEnabled ? { kind: 'takeaway' } : { kind: 'invalid', error: 'takeawayUnavailable' };
+  }
+  if (upper === DELIVERY_PAYLOAD) {
+    return ctx.deliveryEnabled ? { kind: 'delivery' } : { kind: 'invalid', error: 'deliveryUnavailable' };
   }
   const prefix = [PAYLOAD_PREFIX, ...legacyPrefixes].find((p) => upper.startsWith(p));
   if (!prefix) return { kind: 'invalid', error: 'unrecognized' };
@@ -148,4 +167,10 @@ export function parseTableQr(raw: string | null | undefined, ctx: QrContext): Qr
 export const keyOf = (result: QrResult): string | undefined => (result.kind === 'table' ? result.key : undefined);
 
 export const tableOf = (result: QrResult): number | null =>
-  result.kind === 'table' ? result.table : result.kind === 'takeaway' ? TAKEAWAY_TABLE : null;
+  result.kind === 'table'
+    ? result.table
+    : result.kind === 'takeaway'
+      ? TAKEAWAY_TABLE
+      : result.kind === 'delivery'
+        ? DELIVERY_TABLE
+        : null;

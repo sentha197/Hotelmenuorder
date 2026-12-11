@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/dependencies.dart';
+import '../delivery/delivery_tracking_screen.dart';
 import '../feedback/feedback_sheet.dart';
 import '../order_success/pay_at_counter.dart';
 import 'tracking_timeline.dart';
@@ -57,6 +59,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       (orders) => orders.isBusy(widget.orderId),
     );
     final demo = context.read<AppConfig>().demoMode;
+    // A delivery order is followed on the live map (with the server).
+    if (order != null &&
+        order.isDelivery &&
+        context.read<CustomerDependencies>().backend?.delivery != null) {
+      return DeliveryTrackingScreen(order: order);
+    }
     if (order != null) _onStatus(order);
 
     return Scaffold(
@@ -93,7 +101,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   FadeSlideIn(
                     index: 3,
-                    child: PayAtCounterNotice(total: order.bill.total),
+                    child: PayAtCounterNotice(
+                      total: order.bill.total,
+                      message: PayAtCounter.reminderFor(order),
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.lg),

@@ -123,7 +123,8 @@ public static class Mapping
         N(o.Source),
         o.CancelReason,
         o.Invoice?.Id,
-        ToDto(o.Discounts));
+        ToDto(o.Discounts),
+        o.Delivery?.ToSummary());
 
     public static PaymentDto ToDto(this Payment p) => new(
         p.Id, p.InvoiceId, p.OrderId, p.AmountPaise, N(p.Method), N(p.Status), p.Provider,

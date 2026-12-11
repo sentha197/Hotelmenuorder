@@ -87,6 +87,7 @@ const staff = () => import('@/pages/staff/StaffPage');
 const settings = () => import('@/pages/settings/SettingsPage');
 const legal = () => import('@/pages/legal/LegalPages');
 const activity = () => import('@/pages/activity/ActivityPage');
+const delivery = () => import('@/pages/delivery/DeliveryPage');
 
 const Dashboard = page(dashboard, (m) => m.DashboardPage);
 const Orders = page(orders, (m) => m.OrdersPage);
@@ -112,6 +113,7 @@ const Legal = page(legal, (m) => m.LegalPage);
 const LegalEditor = page(legal, (m) => m.LegalEditorPage);
 const LegalPreview = page(legal, (m) => m.LegalPreviewPage);
 const Activity = page(activity, (m) => m.ActivityPage);
+const Delivery = page(delivery, (m) => m.DeliveryPage);
 
 const guard = (permission: Permission, Component: ComponentType) => (
   <Guarded permission={permission}>
@@ -132,6 +134,7 @@ export const routes: RouteObject[] = [
           { path: 'orders', element: guard('viewOrders', Orders) },
           { path: 'orders/new', element: guard('createOrders', NewOrder) },
           { path: 'orders/:orderId', element: guard('viewOrders', OrderDetail) },
+          { path: 'deliveries', element: guard('viewDeliveries', Delivery) },
           { path: 'kitchen', element: guard('manageKitchen', Kitchen) },
           { path: 'bills', element: guard('viewBills', Bills) },
           { path: 'bills/:invoiceId', element: guard('viewBills', BillDetail) },

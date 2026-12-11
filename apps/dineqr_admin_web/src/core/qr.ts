@@ -11,6 +11,8 @@ import { TAKEAWAY_TABLE } from './orders';
  */
 export const TABLE_PREFIX = 'DINEQR:TABLE:';
 export const TAKEAWAY_PAYLOAD = 'DINEQR:TAKEAWAY';
+/** The restaurant's home delivery code (flyers, WhatsApp, social media). */
+export const DELIVERY_PAYLOAD = 'DINEQR:DELIVERY';
 
 const pad = (table: number) => String(table).padStart(2, '0');
 
@@ -56,3 +58,6 @@ export function linkFor(table: number, base: string, key?: string | null): strin
 
 export const codeFor = (table: number, base: string | null, key?: string | null) =>
   base == null ? payloadFor(table, key) : linkFor(table, base, key);
+
+/** The delivery link (`<base>/delivery`), or the plain payload without a web base. */
+export const deliveryCodeFor = (base: string | null) => (base == null ? DELIVERY_PAYLOAD : `${base.replace(/\/+$/, '')}/delivery`);

@@ -1,5 +1,6 @@
 /// The DineQR design system: brand marks, colour/type/spacing tokens, the
 /// motion language, shared widgets and branded PDF documents.
+
 library;
 
 export 'src/brand/brand_assets.dart';

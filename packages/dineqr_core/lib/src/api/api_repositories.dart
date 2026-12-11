@@ -417,6 +417,8 @@ class HttpOrderRepository implements OrderRepository {
         // The guest's position for the GPS ordering area (only when the
         // restaurant asks for it; the server measures the distance).
         'location': ?request.location?.toJson(),
+        // Where a delivery order goes (delivery sessions only).
+        'delivery': ?request.delivery?.toJson(),
         // The type the guest or staff member confirmed. For guests the
         // server checks it against their session.
         'orderType': draft.type.name,
@@ -435,6 +437,8 @@ class HttpOrderRepository implements OrderRepository {
         // `parcelUnavailable` from servers before the rename.
         'takeawayUnavailable' ||
         'parcelUnavailable' => CheckoutError.takeawayUnavailable,
+        'deliveryUnavailable' => CheckoutError.deliveryUnavailable,
+        'deliveryDetailsRequired' => CheckoutError.missingAddress,
         'orderTypeMismatch' => CheckoutError.sessionExpired,
         'itemsUnavailable' ||
         'invalidOptions' => CheckoutError.itemsUnavailable,

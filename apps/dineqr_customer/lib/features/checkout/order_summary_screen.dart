@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/dependencies.dart';
 import '../../app/routes.dart';
 import '../../state/session_controller.dart';
 import '../../state/shell_controller.dart';
+import '../delivery/delivery_address_form.dart';
 import '../legal/legal_widgets.dart';
 import '../order_success/pay_at_counter.dart';
 
@@ -25,6 +27,15 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
 
   /// The documents the guest ticked (never ticked in advance).
   final Set<LegalDocumentKind> _ticked = {};
+
+  /// Where a delivery order goes (delivery sessions only); null until the
+  /// form is complete.
+  DeliveryAddress? _address;
+
+  /// The address used last time on this device, to start from.
+  late final DeliveryAddress? _lastAddress = DeliveryAddressForm.restore(
+    context.read<CustomerDependencies>().services.store,
+  );
 
   @override
   void initState() {
@@ -72,12 +83,20 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       }
       if (!mounted) return;
     }
+    final store = context.read<CustomerDependencies>().services.store;
+    final delivery = context.read<SessionController>().isDelivery
+        ? _address
+        : null;
     try {
       final order = await orders.placeOrder(
         cart: context.read<CartController>(),
         tableNumber: context.read<SessionController>().tableNumber,
         location: location,
+        delivery: delivery,
       );
+      if (delivery != null) {
+        await DeliveryAddressForm.remember(store, delivery);
+      }
       _submitted = true;
       HapticFeedback.heavyImpact();
       navigator.pushNamedAndRemoveUntil(
@@ -101,7 +120,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       }
       switch (error.error) {
         case CheckoutError.tableUnavailable ||
-            CheckoutError.takeawayUnavailable:
+            CheckoutError.takeawayUnavailable ||
+            CheckoutError.deliveryUnavailable:
           // Pick up the restaurant's current tables and takeaway setting,
           // then let the guest scan where they can order.
           settings.load().ignore();
@@ -132,6 +152,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final pending = legal.status?.pending ?? const <LegalRequirement>[];
     final accepting = legal.isAccepting;
     final consented = pending.every((d) => _ticked.contains(d.kind));
+    final isDelivery = table != null && OrderTables.isDelivery(table);
+    final addressReady = !isDelivery || _address != null;
     final busy = isPlacing || accepting;
 
     if (cart.isEmpty) {
@@ -195,6 +217,25 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
           ),
           children: [
             FadeSlideIn(child: _TableCard(table: table)),
+            if (isDelivery) ...[
+              const SizedBox(height: AppSpacing.lg),
+              FadeSlideIn(
+                index: 1,
+                child: DeliveryAddressForm(
+                  initial: _lastAddress,
+                  enabled: !busy,
+                  delivery: context.select<SettingsController, PublicDelivery>(
+                    (s) => s.settings.delivery,
+                  ),
+                  onChanged: (value) {
+                    if (value?.toJson().toString() !=
+                        _address?.toJson().toString()) {
+                      setState(() => _address = value);
+                    }
+                  },
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xl),
             FadeSlideIn(
               index: 1,
@@ -284,6 +325,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     ? 'Demo checkout: the order is saved on this device only '
                           'and no real restaurant is contacted. '
                           '${PayAtCounter.beforeOrdering}'
+                    : isDelivery
+                    ? PayAtCounter.deliveryBeforeOrdering
                     : PayAtCounter.beforeOrdering,
               ),
             ),
@@ -310,6 +353,15 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (consented && !addressReady)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Text(
+                        'Add the delivery address above to place your order.',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption,
+                      ),
+                    ),
                   if (!consented)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -325,7 +377,9 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     label:
                         'Place Order · ${CurrencyFormatter.format(bill.total)}',
                     isLoading: busy,
-                    onPressed: busy || !consented ? null : _placeOrder,
+                    onPressed: busy || !consented || !addressReady
+                        ? null
+                        : _placeOrder,
                   ),
                 ],
               ),
@@ -347,6 +401,7 @@ class _TableCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final takeaway = table != null && OrderTables.isTakeaway(table!);
+    final delivery = table != null && OrderTables.isDelivery(table!);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.xl),
@@ -373,7 +428,9 @@ class _TableCard extends StatelessWidget {
                 border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
               ),
               child: Icon(
-                takeaway
+                delivery
+                    ? Icons.delivery_dining_rounded
+                    : takeaway
                     ? Icons.shopping_bag_rounded
                     : Icons.table_restaurant_rounded,
                 color: Colors.white,
@@ -386,14 +443,20 @@ class _TableCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    takeaway ? 'Takeaway' : 'Serving to table',
+                    delivery
+                        ? 'Home delivery'
+                        : takeaway
+                        ? 'Takeaway'
+                        : 'Serving to table',
                     style: AppTypography.caption.copyWith(
                       color: Colors.white.withValues(alpha: 0.8),
                     ),
                   ),
-                  if (takeaway)
+                  if (takeaway || delivery)
                     Text(
-                      'Collect at the counter',
+                      delivery
+                          ? 'To the address below'
+                          : 'Collect at the counter',
                       style: AppTypography.sectionTitle.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,

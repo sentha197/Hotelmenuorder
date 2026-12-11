@@ -243,7 +243,8 @@ public sealed class BillingService(
         {
             throw ApiException.Conflict("notRefundable", "Only successful payments can be refunded.");
         }
-        if (payment.Provider is not (CounterProvider or LegacyUpiDirectProvider or LegacySimulatorProvider))
+        if (payment.Provider is not (CounterProvider or LegacyUpiDirectProvider or LegacySimulatorProvider
+                or Delivery.DeliveryService.DeliveryProvider))
         {
             throw ApiException.Conflict("refundAtProvider",
                 $"This payment was taken online through {payment.Provider}. " +

@@ -1,4 +1,4 @@
-import { Ban, Banknote, CircleCheck, Clock, CreditCard, FlaskConical, Hourglass, ImageOff, Landmark, Minus, Plus, ShoppingBag, Smartphone, Undo2, Wallet, CircleX, ChefHat, ThumbsUp, Bell } from 'lucide-react';
+import { Bike, Ban, Banknote, CircleCheck, Clock, CreditCard, FlaskConical, Hourglass, ImageOff, Landmark, Minus, Plus, ShoppingBag, Smartphone, Undo2, Wallet, CircleX, ChefHat, ThumbsUp, Bell } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState, type ReactNode } from 'react';
 import { imageUrl } from '@/config/env';
@@ -87,11 +87,12 @@ export function OfferStatusChip({ status }: { status: OfferStatus }) {
 /** The table number (or takeaway bag) on a brand tile. */
 export function TableBadge({ table, size = 46 }: { table: number; size?: number }) {
   const takeaway = Tables.isTakeaway(table);
+  const delivery = Tables.isDelivery(table);
   return (
     <div className="brand-fill grid shrink-0 place-items-center rounded-xl text-center shadow-glow" style={{ width: size, height: size }} aria-label={Tables.label(table)}>
       <div className="leading-none">
-        <div className="text-[7px] font-bold uppercase tracking-[0.12em] text-white/75">{takeaway ? 'Takeaway' : 'Table'}</div>
-        {takeaway ? <ShoppingBag size={size * 0.38} className="mx-auto mt-0.5" aria-hidden /> : <div className="mt-0.5 text-[17px] font-extrabold tabular">{AppFormat.table(table)}</div>}
+        <div className="text-[7px] font-bold uppercase tracking-[0.12em] text-white/75">{takeaway ? 'Takeaway' : delivery ? 'Delivery' : 'Table'}</div>
+        {takeaway ? <ShoppingBag size={size * 0.38} className="mx-auto mt-0.5" aria-hidden /> : delivery ? <Bike size={size * 0.38} className="mx-auto mt-0.5" aria-hidden /> : <div className="mt-0.5 text-[17px] font-extrabold tabular">{AppFormat.table(table)}</div>}
       </div>
     </div>
   );

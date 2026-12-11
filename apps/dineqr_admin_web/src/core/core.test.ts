@@ -197,9 +197,9 @@ describe('wording', () => {
 describe('roles and workspaces', () => {
   const account = (role: string, extra: object = {}) => staffFromApi({ id: '1', name: 'A', email: 'a@b.c', role, createdAt: '2026-01-01T00:00:00Z', ...extra });
   it('opens each role on its main module', () => {
-    expect(modulesFor(account('kitchen')).map((m) => m.id)).toEqual(['kitchen', 'orders', 'menu']);
+    expect(modulesFor(account('kitchen')).map((m) => m.id)).toEqual(['kitchen', 'orders', 'deliveries', 'menu']);
     expect(modulesFor(account('cashier'))[0]!.id).toBe('bills');
-    expect(modulesFor(account('owner'))).toHaveLength(14);
+    expect(modulesFor(account('owner'))).toHaveLength(15);
     // No role has an online-payment module.
     for (const role of ['owner', 'manager', 'cashier', 'accountant']) {
       expect(modulesFor(account(role)).map((m) => m.id)).not.toContain('payments');
@@ -209,7 +209,7 @@ describe('roles and workspaces', () => {
     const custom = account('custom', { roleTitle: 'Officer', customAccess: true, permissions: ['viewOrders', 'viewBills'] });
     expect(Staff.roleLabel(custom)).toBe('Officer');
     expect(modulesFor(custom).map((m) => m.id)).toEqual(['orders', 'bills']);
-    expect(permissionsOfRole('owner').size).toBe(22);
+    expect(permissionsOfRole('owner').size).toBe(24);
   });
 });
 

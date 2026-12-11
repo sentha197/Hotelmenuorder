@@ -33,6 +33,12 @@ export class FakeApi {
     longitude: 80.2707,
     radius: 20,
   };
+  /** Home delivery, off by default: like the server's delivery settings. */
+  deliverySettings = { enabled: false, maxDistance: 5000, pickupLatitude: 13.0827, pickupLongitude: 80.2707 };
+  /** Each delivery order's tracking, as GET /orders/{id}/tracking answers it; tests move it on. */
+  readonly tracking = new Map<string, Json>();
+  readonly deliveryMessages = new Map<string, Json[]>();
+  readonly issues: { orderId: string; body: string }[] = [];
   /** What each guest token accepted, per kind (the highest version). */
   readonly accepted = new Map<string, Partial<Record<'terms' | 'privacy', number>>>();
   private sessions = new Map<string, number>();
@@ -98,6 +104,7 @@ export class FakeApi {
         ...this.settings,
         takeaway: this.takeaway,
         location: { enabled: this.geofence.enabled, radius: this.geofence.radius, takeaway: false },
+        delivery: this.deliverySettings,
       };
     }
     if (key === 'POST /guest/location-check') {
@@ -122,7 +129,10 @@ export class FakeApi {
     if (key === 'POST /guest/sessions') {
       const payload = String(body?.qrPayload ?? '');
       let table: number;
-      if (payload === 'DINEQR:TAKEAWAY') {
+      if (payload === 'DINEQR:DELIVERY') {
+        if (!this.deliverySettings.enabled) throw new Problem(409, 'deliveryUnavailable', 'Home delivery is not available right now.');
+        table = -1;
+      } else if (payload === 'DINEQR:TAKEAWAY') {
         if (!this.takeaway) throw new Problem(409, 'takeawayUnavailable', 'Takeaway orders are not being taken right now. Please ask a staff member.');
         table = 0;
       } else {
@@ -135,7 +145,7 @@ export class FakeApi {
       }
       const token = `guest-${table}-${this.sessions.size + 1}`;
       this.sessions.set(token, table);
-      return { guestToken: token, tableNumber: table, expiresAt: new Date(Date.now() + 6 * 3600_000).toISOString(), orderType: table === 0 ? 'takeaway' : 'dineIn' };
+      return { guestToken: token, tableNumber: table, expiresAt: new Date(Date.now() + 6 * 3600_000).toISOString(), orderType: table === 0 ? 'takeaway' : table === -1 ? 'delivery' : 'dineIn' };
     }
     if (key === 'GET /legal/documents') return this.legalDocuments();
     if (key === 'GET /guest/legal') {
@@ -165,7 +175,9 @@ export class FakeApi {
       if (this.geofence.enabled && table !== 0) this.checkLocation((body?.location as Json | undefined) ?? null);
       return this.placeOrder(body!, table);
     }
-    let match = /^\/orders\/([^/]+)\/bill$/.exec(path);
+    const delivery = /^\/orders\/([^/]+)\/(tracking|delivery-confirmation|messages|delivery-issues)$/.exec(path);
+    if (delivery) return this.deliveryRoute(method, decodeURIComponent(delivery[1]!), delivery[2]!, body, auth);
+    let match =/^\/orders\/([^/]+)\/bill$/.exec(path);
     if (method === 'GET' && match) return this.bills.find((b) => b.order === decodeURIComponent(match![1]!));
     match = /^\/orders\/([^/]+)\/feedback$/.exec(path);
     if (method === 'POST' && match) {
@@ -174,6 +186,36 @@ export class FakeApi {
       return order;
     }
     throw new Problem(404, 'notFound', `No route ${key}`);
+  }
+
+  private deliveryRoute(method: string, orderId: string, what: string, body: Json | null, auth: string | null): unknown {
+    const table = this.table(auth);
+    const order = this.orders.find((o) => o.id === orderId && o.table === table);
+    const tracking = this.tracking.get(orderId);
+    if (!order || !tracking) throw new Problem(404, 'notFound', 'This order was not found.');
+    if (what === 'tracking' && method === 'GET') return tracking;
+    if (what === 'delivery-confirmation' && method === 'POST') {
+      if (tracking.canRate !== true) throw new Problem(409, 'cannotRate', 'This delivery cannot be rated.');
+      Object.assign(tracking, { rating: body!.rating, canRate: false });
+      return tracking;
+    }
+    const messages = this.deliveryMessages.get(orderId) ?? [];
+    if (what === 'messages' && method === 'GET') return messages;
+    if (what === 'messages' && method === 'POST') {
+      const message = { id: `m${messages.length + 1}`, sender: 'customer', senderName: 'You', kind: 'chat', body: body!.body, at: new Date().toISOString() };
+      this.deliveryMessages.set(orderId, [...messages, message]);
+      return message;
+    }
+    if (what === 'delivery-issues' && method === 'POST') {
+      this.issues.push({ orderId, body: String(body!.body) });
+      return { id: `i${this.issues.length}`, sender: 'customer', senderName: 'You', kind: 'issue', body: body!.body, at: new Date().toISOString() };
+    }
+    throw new Problem(404, 'notFound', `No route ${method} ${what}`);
+  }
+
+  /** The delivery order's tracking moved on (as the partner and the server would). */
+  moveDelivery(orderId: string, patch: Json): void {
+    Object.assign(this.tracking.get(orderId)!, patch);
   }
 
   /** Like the API's GeofenceRules: 403 unless a usable position is inside. */
@@ -255,6 +297,10 @@ export class FakeApi {
     const offer = body.offerCode === 'WELCOME10' && rest >= 30000 ? Math.min(Math.floor((rest * 1000 + 5000) / 10000), 10000) : 0;
     const bill = BillBreakdown.fromSubtotal(subtotal, { taxRateBasisPoints: 500, taxName: 'GST', serviceChargeBasisPoints: 0 }, savings + offer, savings || offer ? 'Offers' : null);
     if (bill.total !== body.expectedTotal) throw new Problem(409, 'priceChanged', 'Prices changed since you opened the menu. Please review your cart.');
+    const address = table === -1 ? (body.delivery as Json | undefined) : undefined;
+    if (table === -1 && (!address?.name || !address.phone || !address.address || address.latitude == null || address.longitude == null)) {
+      throw new Problem(400, 'deliveryDetailsRequired', 'Enter where to deliver your order.');
+    }
     const id = `OD${String(this.nextOrder++).padStart(5, '0')}`;
     const now = new Date();
     const amounts = { subtotal: bill.subtotal, discount: bill.discount, discountLabel: bill.discountLabel, tax: bill.tax, total: bill.total, taxRate: 500, taxName: 'GST' };
@@ -271,6 +317,33 @@ export class FakeApi {
       readyAt: new Date(now.getTime() + 25 * 60_000).toISOString(),
       source: 'guest',
     };
+    if (address) {
+      order.delivery = { status: 'pending', label: 'Waiting for a delivery partner', name: address.name, address: address.address, partner: null };
+      this.tracking.set(id, {
+        orderId: id,
+        status: 'pending',
+        statusLabel: 'Waiting for a delivery partner',
+        orderStatus: 'placed',
+        tracking: false,
+        timeline: [
+          { key: 'placed', label: 'Order placed', at: now.toISOString(), state: 'done' },
+          { key: 'pickedUp', label: 'Picked up', at: null, state: 'upcoming' },
+          { key: 'delivered', label: 'Delivered', at: null, state: 'upcoming' },
+        ],
+        partner: null,
+        partnerLocation: null,
+        route: null,
+        restaurant: { name: 'Test Bistro', latitude: this.deliverySettings.pickupLatitude, longitude: this.deliverySettings.pickupLongitude, address: '1 Test Street', phone: '+914400000000', landmark: '' },
+        destination: { name: address.name, latitude: address.latitude, longitude: address.longitude, address: address.address, phone: address.phone, landmark: address.landmark ?? '' },
+        handoverCode: '4821',
+        amountDue: bill.total,
+        paymentMethod: 'cashOnDelivery',
+        rating: null,
+        canRate: false,
+        cancelReason: null,
+        deliveredAt: null,
+      });
+    }
     this.orders.push(order);
     this.bills.push({ id: `INV${id}`, number: `DQ-2026-${String(this.nextOrder).padStart(5, '0')}`, order: id, table, createdAt: now.toISOString(), lines, amounts, restaurant: { name: 'Test Bistro', footer: 'Thank you!' }, payments: [] });
     return order;

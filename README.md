@@ -8,6 +8,9 @@ ASP.NET Core API on PostgreSQL that connects them.
 apps/
   dineqr_customer/       DineQR (com.dineqr.customer): guests scan, order, track, rate (and pay at the counter)
   dineqr_admin/          DineQR Admin (com.dineqr.admin): staff sign-in and restaurant management
+  dineqr_delivery/       DineQR Delivery (com.dineqr.delivery): delivery partners' app with background GPS
+  dineqr_customer-web/   the customer app for the browser (React), plus the partners' /partner pages
+  dineqr_admin_web/      the admin app for the browser (React)
 packages/
   dineqr_core/           models, pricing and billing rules, QR parsing, repositories
                          (HTTP and offline demo), API client, live updates, controllers
@@ -15,6 +18,7 @@ packages/
 backend/                 DineQR API: ASP.NET Core (.NET 10), EF Core, PostgreSQL, SignalR
 docs/
   BACKEND_INTEGRATION.md the contract between the apps and the API
+  DELIVERY_TRACKING.md   home delivery and live partner tracking: setup and deployment
 branding/                logo and app-icon PNG exports
 ```
 
@@ -254,6 +258,14 @@ screen.
 Sessions end after 8 hours; repeated failures lock sign-in for a minute.
 "Forgot password?" explains that an owner resets passwords from Staff;
 emailed reset links need the server.
+
+## Home delivery
+
+Customers order from the restaurant's delivery link (`/delivery`) or QR
+code and follow their delivery partner live on a map. Partners use the
+DineQR Delivery Android app or the `/partner` web pages. Staff run it
+from **Deliveries** in either admin app. Setup, server keys, the SQL to
+run and what is untested: [`docs/DELIVERY_TRACKING.md`](docs/DELIVERY_TRACKING.md).
 
 ## Billing: pay at the counter
 

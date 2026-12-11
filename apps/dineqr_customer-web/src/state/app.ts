@@ -4,6 +4,8 @@ import type { ApiConfig } from '../config';
 import { ApiClient } from '../services/api';
 import { GuestSession } from '../services/guestSession';
 import { LegalService } from '../services/legalService';
+import { DeliveryHub } from '../services/deliveryHub';
+import { DeliveryService } from '../services/deliveryService';
 import { BrowserLocationProvider, LocationService, type LocationProvider } from '../services/locationService';
 import { MenuService } from '../services/menuService';
 import { OrderService } from '../services/orderService';
@@ -35,6 +37,12 @@ export interface AppServices {
   toasts: ToastStore;
   realtime: RealtimeClient;
   live: LiveUpdates;
+  /** Home delivery: tracking, chat and rating. */
+  delivery: DeliveryService;
+  /** Live delivery positions and changes (`/hubs/delivery-tracking`). */
+  deliveryHub: DeliveryHub;
+  /** The device's location (the delivery address pin). */
+  locationProvider: LocationProvider;
   /** The guest session's orders. Guests pay at the billing counter, not in the app. */
   loadGuestRecords(): Promise<void>;
 }
@@ -64,6 +72,8 @@ export function createApp(
   const orders = new OrderStore(new OrderService(api), settings.isOrderable);
   const realtime = new RealtimeClient(api.hubUrl, () => guest.currentToken());
   const legal = new LegalStore(new LegalService(api));
+  const locationProvider = options.locationProvider ?? new BrowserLocationProvider();
+  const deliveryHub = new DeliveryHub(`${config.baseUrl}/hubs/delivery-tracking`, () => guest.currentToken());
 
   settings.subscribe(() => {
     cart.pricingChanged();
@@ -111,7 +121,7 @@ export function createApp(
   // server runs both on every order).
   location = new LocationStore(
     new LocationService(api),
-    options.locationProvider ?? new BrowserLocationProvider(),
+    locationProvider,
     () => settings.settings.location,
     () => (guest.isActive ? session.tableNumber : null),
   );
@@ -148,6 +158,9 @@ export function createApp(
     toasts: new ToastStore(),
     realtime,
     live,
+    delivery: new DeliveryService(api),
+    deliveryHub,
+    locationProvider,
     loadGuestRecords,
   };
 }

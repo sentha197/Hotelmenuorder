@@ -72,12 +72,12 @@ public class StaffAccessTests(ApiFactory api)
         var reset = await (await SetAccessAsync(owner, kitchen.Id, null)).ReadAsync<StaffDto>();
 
         Assert.False(reset.CustomAccess);
-        Assert.Equal(["manageKitchen", "viewMenu", "viewOrders"], reset.Permissions.Order());
+        Assert.Equal(["manageKitchen", "viewDeliveries", "viewMenu", "viewOrders"], reset.Permissions.Order());
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, "/api/v1/admin/audit"));
 
         // Choosing exactly what the role already allows is not "custom" either.
         var same = await (await SetAccessAsync(owner, kitchen.Id,
-            "viewOrders", "manageKitchen", "viewMenu")).ReadAsync<StaffDto>();
+            "viewOrders", "manageKitchen", "viewMenu", "viewDeliveries")).ReadAsync<StaffDto>();
         Assert.False(same.CustomAccess);
     }
 

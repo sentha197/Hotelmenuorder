@@ -27,7 +27,9 @@ export type Permission =
   | 'manageInventory'
   | 'manageStaff'
   | 'manageSettings'
-  | 'viewAuditLog';
+  | 'viewAuditLog'
+  | 'viewDeliveries'
+  | 'manageDeliveries';
 
 interface PermissionInfo {
   label: string;
@@ -58,6 +60,8 @@ export const permissionInfo: Record<Permission, PermissionInfo> = {
   manageStaff: { label: 'Manage staff and roles' },
   manageSettings: { label: 'Change restaurant settings' },
   viewAuditLog: { label: 'View activity log' },
+  viewDeliveries: { label: 'View deliveries and delivery partners' },
+  manageDeliveries: { label: 'Assign deliveries and manage delivery partners', requires: 'viewDeliveries' },
 };
 
 /** Every permission, in the server's (and the Flutter enum's) order. */
@@ -106,9 +110,11 @@ const rolePermissions: Record<StaffRole, readonly Permission[]> = {
     'viewReports',
     'manageInventory',
     'viewAuditLog',
+    'viewDeliveries',
+    'manageDeliveries',
   ],
-  cashier: ['viewDashboard', 'viewOrders', 'createOrders', 'viewBills', 'collectPayments', 'viewTables'],
-  kitchen: ['viewOrders', 'manageKitchen', 'viewMenu'],
+  cashier: ['viewDashboard', 'viewOrders', 'createOrders', 'viewBills', 'collectPayments', 'viewTables', 'viewDeliveries', 'manageDeliveries'],
+  kitchen: ['viewOrders', 'manageKitchen', 'viewMenu', 'viewDeliveries'],
   waiter: ['viewOrders', 'createOrders', 'serveOrders', 'viewMenu', 'viewTables', 'viewBills'],
   accountant: [
     'viewDashboard',
@@ -244,6 +250,7 @@ export function passwordProblem(password: string): string | null {
 export const accessGroups: readonly (readonly [string, readonly Permission[]])[] = [
   ['Orders and kitchen', ['viewOrders', 'createOrders', 'manageKitchen', 'serveOrders', 'cancelOrders']],
   ['Menu and tables', ['viewMenu', 'manageMenu', 'manageCategories', 'manageOffers', 'viewTables', 'manageTables']],
+  ['Deliveries', ['viewDeliveries', 'manageDeliveries']],
   ['Bills and the billing counter', ['viewBills', 'collectPayments', 'issueRefunds']],
   ['Dashboard and reports', ['viewDashboard', 'viewFinancials', 'viewReports', 'exportReports']],
   ['Administration', ['manageInventory', 'manageSettings', 'manageStaff', 'viewAuditLog']],
@@ -252,4 +259,5 @@ export const accessGroups: readonly (readonly [string, readonly Permission[]])[]
 export const accessNotes: Partial<Record<Permission, string>> = {
   manageStaff: 'Can add staff and reset their passwords. Owner accounts stay protected.',
   viewFinancials: 'Needed to see revenue figures.',
+  manageDeliveries: 'Can assign deliveries, add delivery partners and change delivery settings.',
 };

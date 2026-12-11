@@ -4,6 +4,7 @@ using DineQR.Api.Domain;
 using DineQR.Api.Endpoints;
 using DineQR.Api.Infrastructure;
 using DineQR.Api.Services;
+using DineQR.Api.Services.Delivery;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -98,6 +99,37 @@ services.AddSingleton<ImageNormalizer>();
 services.AddScoped<ImageStorage>();
 services.AddSingleton<Notifier>();
 services.AddSignalR().AddJsonProtocol(options => Json.Configure(options.PayloadSerializerOptions));
+
+// Delivery: partners (SMS sign-in), live GPS tracking and automatic
+// assignment (Services/Delivery). The Google key here is the server's own
+// Routes API key; the apps use separate platform-restricted map keys.
+var deliveryOptions = config.GetSection("Delivery").Get<DeliveryOptions>() ?? new DeliveryOptions();
+services.AddSingleton(deliveryOptions);
+var googleMaps = config.GetSection("GoogleMaps").Get<GoogleMapsOptions>() ?? new GoogleMapsOptions();
+services.AddSingleton(googleMaps);
+var msg91 = config.GetSection("Sms:Msg91").Get<Msg91Options>() ?? new Msg91Options();
+services.AddSingleton(msg91);
+services.AddHttpClient<IRouteProvider, GoogleRoutesProvider>(client => client.Timeout = TimeSpan.FromSeconds(8));
+if (msg91.Configured)
+{
+    services.AddHttpClient<ISmsSender, Msg91SmsSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
+}
+else
+{
+    // Codes only in the log, and only outside production.
+    var logCodes = deliveryOptions.LogCodesInDevelopment &&
+                   (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"));
+    services.AddSingleton<ISmsSender>(sp =>
+        new FallbackSmsSender(logCodes, sp.GetRequiredService<ILogger<FallbackSmsSender>>()));
+}
+services.AddSingleton<TrackingState>();
+services.AddScoped<DeliveryNotifier>();
+services.AddScoped<TrackingService>();
+services.AddScoped<PartnerAuthService>();
+services.AddScoped<DeliveryService>();
+services.AddScoped<DeliveryAdminService>();
+services.AddScoped<DeliveryAccess>();
+services.AddHostedService<DeliveryDispatcher>();
 
 // No online payments: guests order through DineQR and pay at the
 // restaurant's billing counter, where staff record the payment on the bill
@@ -229,7 +261,9 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 // sleeping). No database check, so it costs the database nothing.
 app.MapGet("/ping", () => Results.Text("ok"));
 app.MapDineQrApi();
+app.MapDeliveryApi();
 app.MapHub<EventsHub>("/hubs/events");
+app.MapHub<DeliveryHub>("/hubs/delivery-tracking");
 
 // The customer web app, when the image carries its build (`web/`, see the
 // Dockerfile): files as they are, and index.html for every other page path

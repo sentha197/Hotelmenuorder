@@ -1,0 +1,26 @@
+name: dineqr_delivery_ui
+description: "DineQR delivery widgets shared by the customer, admin and delivery partner apps: the live map (Google Maps, or a plain drawing without a key), the delivery address picker, partner card and timeline."
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dineqr_core:
+    path: ../dineqr_core
+  dineqr_design_system:
+    path: ../dineqr_design_system
+  # The live map. Needs GOOGLE_MAPS_API_KEY (see DeliveryMaps); without it
+  # the widgets draw the same live positions on a plain canvas.
+  google_maps_flutter: ^2.18.1
+  # Call the partner or customer, open turn-by-turn navigation.
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

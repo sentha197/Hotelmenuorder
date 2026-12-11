@@ -1,5 +1,6 @@
 import '../utils/currency.dart';
 import 'cart_item.dart';
+import 'delivery.dart';
 import 'geofence.dart';
 import 'offer_pricing.dart';
 import 'order_feedback.dart';
@@ -183,6 +184,7 @@ class OrderRequest {
     required this.idempotencyKey,
     this.offerCode,
     this.location,
+    this.delivery,
   });
 
   /// `{itemId, quantity, options}` per cart line (CartItem.toJson).
@@ -193,6 +195,9 @@ class OrderRequest {
   /// The guest's position, for the GPS ordering area (checked by the
   /// server).
   final GuestPosition? location;
+
+  /// Where a delivery order goes (delivery sessions only).
+  final DeliveryAddress? delivery;
 }
 
 /// Everything needed to submit a new order.
@@ -207,7 +212,7 @@ class OrderDraft {
     this.request,
   }) : lines = List.unmodifiable(lines);
 
-  /// The table, or [OrderTables.takeaway].
+  /// The table, [OrderTables.takeaway] or [OrderTables.delivery].
   final int tableNumber;
 
   OrderType get type => OrderTables.typeOf(tableNumber);
@@ -237,6 +242,7 @@ class RestaurantOrder {
     this.isDemoSample = false,
     this.source = OrderSource.guest,
     this.cancelReason = '',
+    this.delivery,
   }) : lines = List.unmodifiable(lines),
        statusTimes = Map.unmodifiable(statusTimes);
 
@@ -267,6 +273,11 @@ class RestaurantOrder {
       isDemoSample: json['demo'] as bool? ?? false,
       source: OrderSource.parse(json['source'] as String?),
       cancelReason: json['cancelReason'] as String? ?? '',
+      delivery: json['delivery'] is Map
+          ? OrderDeliverySummary.fromJson(
+              Map<String, dynamic>.from(json['delivery'] as Map),
+            )
+          : null,
     );
   }
 
@@ -290,12 +301,17 @@ class RestaurantOrder {
   final OrderSource source;
   final String cancelReason;
 
+  /// Where a delivery order is (delivery orders only).
+  final OrderDeliverySummary? delivery;
+
   int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
 
   /// Dine-in or takeaway, derived from [tableNumber].
   OrderType get type => OrderTables.typeOf(tableNumber);
 
   bool get isTakeaway => type.isTakeaway;
+
+  bool get isDelivery => type.isDelivery;
 
   /// "Table 07" or "Takeaway", for tickets, bills and order lists.
   String get tableLabel => OrderTables.label(tableNumber);
@@ -375,6 +391,7 @@ class RestaurantOrder {
     isDemoSample: isDemoSample,
     source: source,
     cancelReason: cancelReason ?? this.cancelReason,
+    delivery: delivery,
   );
 
   Map<String, dynamic> toJson() => {
@@ -394,5 +411,6 @@ class RestaurantOrder {
     if (isDemoSample) 'demo': true,
     if (source != OrderSource.guest) 'source': source.name,
     if (cancelReason.isNotEmpty) 'cancelReason': cancelReason,
+    'delivery': ?delivery?.toJson(),
   };
 }

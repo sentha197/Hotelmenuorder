@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/Feedback';
 import { SwitchRow, TextField } from '@/components/ui/Form';
 import { JellyRadio } from '@/components/ui/JellyRadio';
 import { toast } from '@/components/ui/Toast';
+import { loadGoogleMaps, type GoogleMaps } from '@/components/maps/googleMaps';
 import { googleMapsKey } from '@/config/env';
 import { Geofence, type AuthorizedNetwork, type GeofenceSettings, type NetworkCheck } from '@/core/restrictions';
 import { AppFormat } from '@/core/time';
@@ -172,30 +173,6 @@ function ThisDevice({ check, onAdd, onCheck }: { check: NetworkCheck; onAdd: (va
 }
 
 // ------------------------------------------------------------- GPS area
-
-interface GoogleMaps {
-  Map: new (el: HTMLElement, options: object) => { addListener: (event: string, cb: (e: { latLng: { lat: () => number; lng: () => number } }) => void) => void; panTo: (p: object) => void; fitBounds: (b: unknown) => void };
-  Marker: new (options: object) => { setPosition: (p: object) => void; addListener: (event: string, cb: () => void) => void; getPosition: () => { lat: () => number; lng: () => number } };
-  Circle: new (options: object) => { setCenter: (p: object) => void; setRadius: (r: number) => void; getBounds: () => unknown };
-}
-
-let mapsLoading: Promise<GoogleMaps | null> | null = null;
-
-/** Loads the Maps JavaScript API once (needs VITE_GOOGLE_MAPS_API_KEY). */
-function loadGoogleMaps(): Promise<GoogleMaps | null> {
-  if (!googleMapsKey) return Promise.resolve(null);
-  const w = window as unknown as { google?: { maps?: GoogleMaps }; __dineqrMaps?: () => void };
-  if (w.google?.maps) return Promise.resolve(w.google.maps);
-  mapsLoading ??= new Promise((resolve) => {
-    w.__dineqrMaps = () => resolve(w.google?.maps ?? null);
-    const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleMapsKey)}&callback=__dineqrMaps&v=weekly`;
-    script.async = true;
-    script.onerror = () => resolve(null);
-    document.head.append(script);
-  });
-  return mapsLoading;
-}
 
 /** A map to drop the restaurant's pin on, with the radius drawn around it. */
 function AreaMap({ lat, lng, radius, onPick }: { lat: number | null; lng: number | null; radius: number; onPick: (lat: number, lng: number) => void }) {

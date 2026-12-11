@@ -129,7 +129,10 @@ public sealed record SettingsDto(
     DineInWifiDto? Wifi = null,
     // Read only (saved with PUT /admin/geofence): whether guests must share
     // their location to order, and the radius. Never the coordinates.
-    DineInLocationDto? Location = null);
+    DineInLocationDto? Location = null,
+    // Read only (saved with PUT /admin/delivery/settings): whether the
+    // delivery link takes orders, how far, and the pickup point (for maps).
+    PublicDeliveryDto? Delivery = null);
 
 /// What guests are told about the dine-in Wi-Fi restriction.
 public sealed record DineInWifiDto(bool Enabled, string Ssid, bool Takeaway);
@@ -254,7 +257,9 @@ public sealed record PlaceOrderRequest(
     long? ExpectedTotal = null,
     string? OrderType = null,
     // The guest's position, required while the GPS ordering area is on.
-    GuestLocationDto? Location = null);
+    GuestLocationDto? Location = null,
+    // Delivery orders: where to deliver (see DeliveryDetailsDto).
+    DeliveryDetailsDto? Delivery = null);
 
 /// [UnitPrice] is the full price; [Discount] the saving on the whole line
 /// (a special offer, or a combo's saving), from [PromotionId]. A combo line
@@ -308,7 +313,9 @@ public sealed record OrderDto(
     string CancelReason,
     string? InvoiceId,
     // What [Discount] is made of; absent when there is none.
-    List<DiscountLineDto>? Discounts = null);
+    List<DiscountLineDto>? Discounts = null,
+    // Delivery orders only: where the delivery is.
+    OrderDeliverySummaryDto? Delivery = null);
 
 public sealed record StatusChangeRequest(string Target, string? Reason);
 

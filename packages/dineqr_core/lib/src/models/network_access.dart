@@ -42,7 +42,9 @@ class DineInWifi {
 
   /// Whether the restriction covers a session for [table].
   bool appliesTo(int table) =>
-      enabled && (!OrderTables.isTakeaway(table) || takeaway);
+      enabled &&
+      !OrderTables.isDelivery(table) &&
+      (!OrderTables.isTakeaway(table) || takeaway);
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,

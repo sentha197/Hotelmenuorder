@@ -11,6 +11,7 @@ import '../brand/admin_brand.dart';
 import '../modules/activity/activity_screen.dart';
 import '../modules/billing/admin_bills_screen.dart';
 import '../modules/dashboard/dashboard_screen.dart';
+import '../modules/deliveries/deliveries_screen.dart';
 import '../modules/inventory/inventory_screen.dart';
 import '../modules/kitchen/kitchen_screen.dart';
 import '../modules/legal/legal_screen.dart';
@@ -77,6 +78,7 @@ class _AdminShellState extends State<AdminShell> {
     AdminModule.service => const ServiceScreen(),
     AdminModule.orders => const AdminOrdersScreen(),
     AdminModule.kitchen => const KitchenScreen(),
+    AdminModule.deliveries => const DeliveriesScreen(),
     AdminModule.bills => const AdminBillsScreen(),
     AdminModule.menu => const MenuAdminScreen(),
     AdminModule.offers => const OffersScreen(),

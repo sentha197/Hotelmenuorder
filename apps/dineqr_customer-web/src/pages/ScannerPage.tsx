@@ -85,6 +85,7 @@ export function ScannerPage() {
           tableExists: settings.isKnownTable,
           tableActive: settings.isOrderable,
           takeawayEnabled: settings.settings.takeawayOrdersEnabled,
+          deliveryEnabled: settings.settings.delivery.enabled,
         });
         const table = tableOf(result);
         if (result.kind === 'invalid' || table == null) {
@@ -97,7 +98,10 @@ export function ScannerPage() {
         setDetected(table);
         navigator.vibrate?.(20);
         // The confirmation beat, then the table's own page.
-        window.setTimeout(() => navigate(paths.table(table, keyOf(result)), { replace: true }), reduced ? 300 : 900);
+        window.setTimeout(
+          () => navigate(result.kind === 'delivery' ? paths.delivery : paths.table(table, keyOf(result)), { replace: true }),
+          reduced ? 300 : 900,
+        );
         return true;
       };
       if (settings.state === 'ready') return validate();
@@ -125,6 +129,7 @@ export function ScannerPage() {
   const saved = session.tableNumber;
   const canGoBack = window.history.state?.idx > 0;
   const takeaway = detected != null && OrderTables.isTakeaway(detected);
+  const delivery = detected != null && OrderTables.isDelivery(detected);
 
   const submit = (raw: string) => {
     if (handle(raw)) scanner.markHandled();
@@ -202,9 +207,9 @@ export function ScannerPage() {
             <AnimatePresence>
               {detected != null && (
                 <motion.div className="scan-frame__success" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-                  <SuccessEmblem green size={emblemSize.sm} label={takeaway ? 'Takeaway selected' : 'Table detected'} />
-                  <strong>{takeaway ? 'Takeaway selected' : `Table ${AppFormat.table(detected)} detected`}</strong>
-                  <span>{takeaway ? 'Opening the menu…' : 'Opening your table…'}</span>
+                  <SuccessEmblem green size={emblemSize.sm} label={delivery ? 'Home delivery selected' : takeaway ? 'Takeaway selected' : 'Table detected'} />
+                  <strong>{delivery ? 'Home delivery selected' : takeaway ? 'Takeaway selected' : `Table ${AppFormat.table(detected)} detected`}</strong>
+                  <span>{takeaway || delivery ? 'Opening the menu…' : 'Opening your table…'}</span>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -268,7 +273,11 @@ export function ScannerPage() {
               )}
               {saved != null && detected == null && (
                 <button type="button" className="scanner__ghost" onClick={() => submit(payloadFor(saved))}>
-                  {saved === TAKEAWAY_TABLE ? 'Continue with takeaway' : `Continue at Table ${AppFormat.table(saved)}`}
+                  {saved === TAKEAWAY_TABLE
+                    ? 'Continue with takeaway'
+                    : OrderTables.isDelivery(saved)
+                      ? 'Continue with home delivery'
+                      : `Continue at Table ${AppFormat.table(saved)}`}
                 </button>
               )}
             </div>

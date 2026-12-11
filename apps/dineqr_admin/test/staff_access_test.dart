@@ -308,6 +308,7 @@ void main() {
       expect(saved, {
         Permission.viewOrders,
         Permission.manageKitchen,
+        Permission.viewDeliveries,
         Permission.viewAuditLog,
       });
     });

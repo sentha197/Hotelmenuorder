@@ -7,6 +7,10 @@ export const paths = {
   /** The link printed on a table's code (also what the in-app scanner opens), with its card key. */
   table: (table: number, key?: string | null) => `/t/${table.toString().padStart(2, '0')}${key ? `?k=${encodeURIComponent(key)}` : ''}`,
   takeaway: '/takeaway',
+  /** The restaurant's delivery link (`DINEQR:DELIVERY` in the apps' scanners). */
+  delivery: '/delivery',
+  /** The delivery partner's pages (sign in, offers, deliveries). */
+  partner: '/partner',
   home: '/home',
   menu: '/menu',
   cart: '/cart',

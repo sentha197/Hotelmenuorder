@@ -9,7 +9,7 @@ public enum OrderStatus { Placed, Accepted, Preparing, ReadyToServe, Served, Can
 
 /// How an order is collected. Stored as [Order.TableNumber]: a takeaway
 /// order is not tied to a table, so it carries [OrderTables.Takeaway].
-public enum OrderType { DineIn, Takeaway }
+public enum OrderType { DineIn, Takeaway, Delivery }
 
 public static class OrderTables
 {
@@ -17,14 +17,23 @@ public static class OrderTables
     /// free to mean "no table" without a nullable column.
     public const int Takeaway = 0;
 
+    /// Table number of a delivery order (see Delivery.cs): below every real
+    /// table and takeaway, so it is never mistaken for either.
+    public const int Delivery = -1;
+
     public static bool IsTakeaway(int table) => table == Takeaway;
 
+    public static bool IsDelivery(int table) => table == Delivery;
+
+    /// Whether [table] is a real table (not takeaway or delivery).
+    public static bool IsTable(int table) => table > 0;
+
     public static OrderType TypeOf(int table) =>
-        IsTakeaway(table) ? OrderType.Takeaway : OrderType.DineIn;
+        IsDelivery(table) ? OrderType.Delivery : IsTakeaway(table) ? OrderType.Takeaway : OrderType.DineIn;
 
     /// How the table is shown on tickets and bills.
     public static string Label(int table) =>
-        IsTakeaway(table) ? "Takeaway" : $"Table {table:00}";
+        IsDelivery(table) ? "Delivery" : IsTakeaway(table) ? "Takeaway" : $"Table {table:00}";
 }
 
 public enum OrderSource { Guest, Staff }
@@ -135,6 +144,8 @@ public enum Permission
     ManageStaff,
     ManageSettings,
     ViewAuditLog,
+    ViewDeliveries,
+    ManageDeliveries,
 }
 
 public static class OrderStatusRules
@@ -186,16 +197,17 @@ public static class RolePermissions
             Permission.ViewMenu, Permission.ManageMenu, Permission.ManageCategories,
             Permission.ManageOffers, Permission.ViewTables, Permission.ManageTables, Permission.ViewBills,
             Permission.CollectPayments, Permission.ViewReports,
-            Permission.ManageInventory, Permission.ViewAuditLog,
+            Permission.ManageInventory, Permission.ViewAuditLog, Permission.ViewDeliveries, Permission.ManageDeliveries,
         ],
         [StaffRole.Cashier] =
         [
             Permission.ViewDashboard, Permission.ViewOrders, Permission.CreateOrders,
             Permission.ViewBills, Permission.CollectPayments, Permission.ViewTables,
+            Permission.ViewDeliveries, Permission.ManageDeliveries,
         ],
         [StaffRole.Kitchen] =
         [
-            Permission.ViewOrders, Permission.ManageKitchen, Permission.ViewMenu,
+            Permission.ViewOrders, Permission.ManageKitchen, Permission.ViewMenu, Permission.ViewDeliveries,
         ],
         [StaffRole.Waiter] =
         [

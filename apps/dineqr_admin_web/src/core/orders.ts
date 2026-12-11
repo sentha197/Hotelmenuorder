@@ -48,12 +48,16 @@ export const OrderStatuses = {
 /** Table number of a takeaway order (real tables start at 1). */
 export const TAKEAWAY_TABLE = 0;
 
+/** Table number of a home delivery order. */
+export const DELIVERY_TABLE = -1;
+
 export const Tables = {
   isTakeaway: (table: number) => table === TAKEAWAY_TABLE,
-  /** `Table 07` or `Takeaway`. */
-  label: (table: number) => (table === TAKEAWAY_TABLE ? 'Takeaway' : `Table ${String(table).padStart(2, '0')}`),
+  /** `Table 07`, `Takeaway` or `Home delivery`. */
+  isDelivery: (table: number) => table === DELIVERY_TABLE,
+  label: (table: number) => (table === TAKEAWAY_TABLE ? 'Takeaway' : table === DELIVERY_TABLE ? 'Home delivery' : `Table ${String(table).padStart(2, '0')}`),
   /** `07`, or `Takeaway` (for places already headed "Table"). */
-  shortLabel: (table: number) => (table === TAKEAWAY_TABLE ? 'Takeaway' : String(table).padStart(2, '0')),
+  shortLabel: (table: number) => (table === TAKEAWAY_TABLE ? 'Takeaway' : table === DELIVERY_TABLE ? 'Delivery' : String(table).padStart(2, '0')),
 };
 
 export interface ComboPart {

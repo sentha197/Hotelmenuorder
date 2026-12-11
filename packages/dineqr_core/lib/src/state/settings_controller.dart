@@ -142,9 +142,11 @@ class SettingsController extends ChangeNotifier {
 
   /// Whether guests can start ordering at [number]: an active table, or
   /// takeaway ([OrderTables.takeaway], which is never in [tables]) while the
-  /// restaurant takes takeaway orders.
+  /// restaurant takes takeaway orders, or delivery while it delivers.
   bool isOrderable(int number) => OrderTables.isTakeaway(number)
       ? _settings.takeawayOrdersEnabled
+      : OrderTables.isDelivery(number)
+      ? _settings.delivery.enabled
       : table(number)?.isActive ?? false;
 
   // ---------------------------------------------------------------- settings

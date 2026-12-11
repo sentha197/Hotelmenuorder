@@ -1,5 +1,6 @@
 import { AuthService } from '@/api/auth';
 import { createApiClient } from '@/api/client';
+import { StaffDeliveryHub } from '@/api/deliveryHub';
 import { DineQrApi } from '@/api/dineqr';
 import { RealtimeClient } from '@/api/realtime';
 import { apiConfig } from '@/config/env';
@@ -19,6 +20,8 @@ function create() {
     auth,
     api: new DineQrApi(http),
     realtime: new RealtimeClient(`${apiConfig.baseUrl}/hubs/events`, auth.accessToken),
+    // Home delivery: partner positions and delivery changes (the Deliveries page).
+    deliveryHub: new StaffDeliveryHub(`${apiConfig.baseUrl}/hubs/delivery-tracking`, auth.accessToken),
   };
 }
 

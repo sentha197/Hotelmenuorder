@@ -14,7 +14,9 @@ class OrderAction {
   final IconData icon;
 
   /// The step after [status]. A takeaway order ([type]) is handed over at
-  /// the counter, so its last step reads "Mark collected".
+  /// the counter, so its last step reads "Mark collected". A delivery order
+  /// is handed over by its partner (with the customer's code), so staff
+  /// have no last step for it.
   static OrderAction? next(
     OrderStatus status, [
     OrderType type = OrderType.dineIn,
@@ -31,9 +33,14 @@ class OrderAction {
     ),
     OrderStatus.preparing => OrderAction(
       OrderStatus.readyToServe,
-      type.isTakeaway ? 'Ready for pickup' : 'Mark ready',
-      type.isTakeaway ? Icons.shopping_bag_rounded : Icons.room_service_rounded,
+      type.isTakeaway || type.isDelivery ? 'Ready for pickup' : 'Mark ready',
+      type.isDelivery
+          ? Icons.delivery_dining_rounded
+          : type.isTakeaway
+          ? Icons.shopping_bag_rounded
+          : Icons.room_service_rounded,
     ),
+    OrderStatus.readyToServe when type.isDelivery => null,
     OrderStatus.readyToServe => OrderAction(
       OrderStatus.served,
       type.isTakeaway ? 'Mark collected' : 'Mark served',
