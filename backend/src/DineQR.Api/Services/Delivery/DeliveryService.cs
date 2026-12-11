@@ -28,8 +28,20 @@ public sealed partial class DeliveryService(
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     /// The settings row (defaults, unsaved, when none exists yet).
-    public async Task<DeliverySettings> SettingsAsync(CancellationToken ct) =>
-        await db.DeliverySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new DeliverySettings();
+    public async Task<DeliverySettings> SettingsAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await db.DeliverySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new DeliverySettings();
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UndefinedTable)
+        {
+            // The delivery tables are not created yet (DeliveryTracking.sql not
+            // run): delivery is off, and everything else (menu, settings,
+            // table orders) keeps working.
+            return new DeliverySettings();
+        }
+    }
 
     public async Task<PublicDeliveryDto> PublicAsync(CancellationToken ct)
     {
